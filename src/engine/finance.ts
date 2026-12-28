@@ -140,8 +140,11 @@ export function ffpStatus() {
 export function overdraft(): number { return Math.round(annualTurnover() * 0.06 + 8_000); }
 
 /** The club's market value, used for takeovers, share sales and acquisitions. */
+/** What a buyer pays per pound of income, by tier. Shared with clubValue so buying and selling use one scale. */
+export const VALUE_MULT = [2.4, 1.7, 1.25, 1.1, 1, 0.95, 0.9];
+export const worthOf = (ca: number, age: number) => sqVal(ca, age);
 export function valuation(): number {
-  const t = myTier(); const mult = [2.4, 1.7, 1.25, 1.1, 1, 0.95, 0.9][t]; const sq = sum(mySquad().filter((p) => !p.loan).map((p) => sqVal(p.ca, p.age)));
+  const t = myTier(); const mult = VALUE_MULT[t]; const sq = sum(mySquad().filter((p) => !p.loan).map((p) => sqVal(p.ca, p.age)));
   return Math.max(15_000, Math.round(annualTurnover() * mult + clubAssets() * 0.6 + sq * 0.5 + me().fans * 12 + me().bal * 0.8 - totalDebt()));
 }
 let sqVal: (ca: number, age: number) => number = () => 0;

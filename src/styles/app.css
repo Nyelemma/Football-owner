@@ -6,7 +6,7 @@
   --head: 'Barlow Condensed', 'Arial Narrow', sans-serif; --body: 'Inter Variable', system-ui, sans-serif; --ease: cubic-bezier(.2, .8, .2, 1);
 }
 * { box-sizing: border-box; } html { color-scheme: dark; -webkit-text-size-adjust: 100%; } body { margin: 0; background: var(--bg); color: var(--text); font: 400 .9375rem/1.5 var(--body); -webkit-font-smoothing: antialiased; }
-h1, h2, h3, h4, p, ul, ol, figure, dl, dd { margin: 0; padding: 0; } ul, ol { list-style: none; } button, input, select, textarea { font: inherit; color: inherit; } img, svg { display: block; max-width: 100%; }
+h1, h2, h3, h4, p, ul, ol, figure, dl, dd { margin: 0; padding: 0; } ul, ol { list-style: none; } a { color: inherit; } button, input, select, textarea { font: inherit; color: inherit; } img, svg { display: block; max-width: 100%; }
 h1, h2, h3, h4 { font-family: var(--head); font-weight: 600; line-height: 1.1; text-wrap: balance; } h1 { font-size: 2.1rem; font-weight: 700; } h2 { font-size: 1.3rem; } h3 { font-size: 1.12rem; }
 :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 4px; } ::selection { background: var(--green); color: var(--green-ink); }
 .skip { position: fixed; left: 12px; top: -60px; z-index: 99; background: var(--green); color: var(--green-ink); padding: 10px 16px; border-radius: 6px; } .skip:focus { top: 12px; }
