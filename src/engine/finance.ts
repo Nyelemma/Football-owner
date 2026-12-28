@@ -26,6 +26,8 @@ export function curWeek(): FinWeek {
   if (!w || w.s !== S.s || w.w !== S.w) { w = { s: S.s, w: S.w, in: {}, out: {}, bal: me().bal }; f.weeks.push(w); if (f.weeks.length > 156) f.weeks.shift(); }
   return w;
 }
+/** Weeks that have been played in full. The current week is still open. */
+export const doneWeeks = () => my().fin.weeks.filter((x) => x.s !== S.s || x.w !== S.w);
 /** Every pound that enters the club goes through here, so the ledger always reconciles with the bank balance. */
 export function earn(cat: InCat, n: number): void {
   n = Math.round(n); if (!n) return; if (n < 0) return;
@@ -149,5 +151,5 @@ export function valuation(): number {
 }
 let sqVal: (ca: number, age: number) => number = () => 0;
 export const bindSquadValue = (f: typeof sqVal) => { sqVal = f; };
-export const runway = () => { const w = my().fin.weeks.slice(-6); if (w.length < 3) return null; const n = sum(w.map((x) => totIn(x, true) - (x.in.season ?? 0) - (x.in.transfersIn ?? 0) - totOut(x) + (x.out.transfersOut ?? 0) + (x.out.construction ?? 0))) / w.length; return n >= 0 ? Infinity : me().bal / -n; };
+export const runway = () => { const w = doneWeeks().slice(-6); if (w.length < 3) return null; const n = sum(w.map((x) => totIn(x, true) - (x.in.season ?? 0) - (x.in.transfersIn ?? 0) - totOut(x) + (x.out.transfersOut ?? 0) + (x.out.construction ?? 0))) / w.length; return n >= 0 ? Infinity : me().bal / -n; };
 export const finAbs = abs;
