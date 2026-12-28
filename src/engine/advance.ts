@@ -9,8 +9,8 @@ import { mod } from './matchday';
 import { tickStadium } from './stadium';
 import { endSeasonSponsors, expireSponsors, tickCommercial } from './commercial';
 import { sellSeasonTickets, tickSupporters } from './supporters';
-import { caretaker, expireStaff, logManager, monthlyStaff } from './staff';
-import { devEnv, intake, monthlyYouth, youthDeadlines } from './academy';
+import { caretaker, expireStaff, logManager, monthlyStaff, tickCourse } from './staff';
+import { devEnv, intake, monthlyYouth, runAcademy, youthDeadlines } from './academy';
 import { aiMarket, aiSquads, bidsForMine, delegateFill, delegateRenewals, depart, endLoans, firstTeam, log, tickScouting, valueOfMine } from './transfers';
 import { callMeeting, tickBoard } from './board';
 import { crisisCheck, randomEvent, EVENTS } from './events';
@@ -35,11 +35,11 @@ export function advanceWeek(): WeekReport {
   for (const d of S.divs) { const sl = slots(d.rounds.length)[w]; if (sl?.wk != null) playRound(d, sl.wk, false); }
   if (w === PLAYOFF_SF || w === PLAYOFF_F) runPlayoffs(w);
   matchBonuses(w); health(); moods();
-  tickCommercial(); tickSupporters(); tickStadium(); tickScouting(); tickBoard(); tickEmpire();
+  tickCommercial(); tickSupporters(); tickStadium(); tickScouting(); tickBoard(); tickEmpire(); tickCourse();
   aiMarket(); bidsForMine();
   if (w % 4 === 3) monthly(w);
   if (w === AWARDS_WEEK) awards();
-  if (w === 38) intake(); if (w === 44) youthDeadlines();
+  if (w === 38) intake(); if (w === 44) { runAcademy(true); youthDeadlines(); }
   if (w === 24 || w === 36) contractWarnings();
   if (S.settings.autoRenew && (w === 34 || w === 42)) { const n = delegateRenewals(); if (n) mail('Director of football', `${n} contract${n > 1 ? 's' : ''} renewed`, 'We kept the players we need, inside the wage budget.', 'squad'); }
   if (S.settings.autoFill && (w === 3 || (w > 4 && w < 44 && (firstTeam().filter((p) => !p.injW).length < 16 || !firstTeam().some((p) => p.pos === 'GK' && !p.injW))))) { const n = delegateFill(w === 3 ? 21 : Math.min(27, firstTeam().length + 2)); if (n.length) mail(me().mgr.name, 'I had to bring players in', `We did not have enough bodies, so I signed ${n.join(', ')} on one-year deals.`, 'squad', 'high'); }
@@ -77,7 +77,7 @@ function contractWarnings(): void { const x = firstTeam().filter((p) => !p.loan 
 
 function monthly(w: number): void {
   const e = devEnv(false) + devSynergy(); for (const p of Object.values(S.players)) { if (!p.club) { if (p.age > 29) develop(p, 0.4, 0); continue; } if (p.youth) continue; const pl = clamp(p.st.ap / Math.max(6, (w - 4) * 1.05), 0, 1); if (p.club === S.me) develop(p, e * (p.age <= 22 ? 1.08 : 1), pl); else develop(p, 0.62 + (S.clubs[p.club]?.fac ?? 8) * 0.032 + (p.loan?.from === S.me ? 0.12 : 0), pl); }
-  monthlyYouth(); monthlyStaff(); if (w >= 7 && w < 44) worldMonth(w);
+  monthlyYouth(); runAcademy(); monthlyStaff(); if (w >= 7 && w < 44) worldMonth(w);
 }
 /** Finances, sackings and takeovers at every other club. */
 function worldMonth(w: number): void {

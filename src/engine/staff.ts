@@ -46,3 +46,28 @@ export function monthlyStaff(): void {
 }
 export function expireStaff(): void { for (const s of [...my().staff]) if (s.exp < S.s) { if (chance(0.55 + (s.mor - 60) * 0.006)) { s.exp = S.s; s.wage = Math.round(Math.max(s.wage, staffWageFor(s.role, s.q) * 0.95)); mail('Club secretary', `${s.name} rolled over`, `Your ${STAFF_ROLES[s.role].name.toLowerCase()} has agreed a one-year extension at ${money(s.wage)} a week.`, 'staff'); } else { my().staff = my().staff.filter((x) => x !== s); mail('Club secretary', `${s.name} has left`, `His contract ended. You need a new ${STAFF_ROLES[s.role].name.toLowerCase()}.`, 'staff', 'high'); } } }
 export const pickRole = () => pick(Object.keys(STAFF_ROLES));
+
+// ---------- coaching courses for the manager ----------
+type MgrSkill = 'tac' | 'mot' | 'dev' | 'dis';
+export const MGR_SKILL: Record<MgrSkill, string> = { tac: 'Tactics', mot: 'Motivation', dev: 'Developing players', dis: 'Discipline' };
+export const COURSES: Record<string, { name: string; desc: string; up: Partial<Record<MgrSkill, number>>; cost: number; weeks: number; once?: boolean; level?: number }> = {
+  tactics: { name: 'Tactical analysis', desc: 'Match analysis and game plans, taught by experienced coaches.', up: { tac: 1 }, cost: 1, weeks: 8 },
+  leadership: { name: 'Leadership', desc: 'Handling a dressing room and getting the best out of people.', up: { mot: 1 }, cost: 0.8, weeks: 6 },
+  youth: { name: 'Player development', desc: 'Training plans that help players improve.', up: { dev: 1 }, cost: 0.7, weeks: 6 },
+  conduct: { name: 'Standards and discipline', desc: 'Fewer bookings and a better organised group.', up: { dis: 1 }, cost: 0.6, weeks: 5 },
+  exchange: { name: 'Study visit to a top club', desc: 'Time spent with the staff of a leading club.', up: { tac: 1, dev: 1 }, cost: 2.1, weeks: 10, level: 8 },
+  licence: { name: 'Professional licence', desc: 'The highest coaching qualification. It can be taken once.', up: { tac: 2, mot: 1, dev: 1, dis: 1 }, cost: 5, weeks: 26, once: true, level: 7 },
+};
+export const courseLeft = (k: string, g = me().mgr) => { const up = COURSES[k].up; return (Object.keys(up) as MgrSkill[]).filter((a) => g[a] < 20); };
+export const courseCost = (k: string, g = me().mgr) => nice(TIERS[myTier()].mgrWage * (4 + Math.pow(mgrQ(g), 1.35) * 0.55) * COURSES[k].cost);
+/** Why this course cannot be booked now, or null if it can. */
+export function courseBlock(k: string): string | null {
+  const c = COURSES[k], g = me().mgr; if (!c) return 'There is no such course.'; if (my().noMgr) return 'Appoint a permanent manager first.'; if (g.course) return `${g.name} is already on a course.`; if (c.once && g.courses?.includes(k)) return 'Already completed.'; if (!courseLeft(k).length) return 'Nothing left to learn here.'; if (c.level && mgrQ(g) < c.level) return `Needs a manager rated ${c.level} or better.`; if (!canPay(courseCost(k))) return `You need ${money(courseCost(k))}.`; return null;
+}
+export function bookCourse(k: string): string | null { const no = courseBlock(k); if (no) return no; const g = me().mgr, c = COURSES[k]; spend('staff', courseCost(k)); g.course = { k, left: c.weeks, weeks: c.weeks }; g.rel = clamp(g.rel + 5, 0, 100); return null; }
+/** One week of study. Results arrive when the course ends. */
+export function tickCourse(): void {
+  const g = me().mgr, on = g.course; if (!on || my().noMgr) return; on.left--; if (on.left > 0) return; const c = COURSES[on.k]; delete g.course; const got: string[] = [];
+  for (const a of courseLeft(on.k, g)) { const extra = !c.once && chance(g.age < 45 ? 0.3 : 0.15) ? 1 : 0; const was = g[a]; g[a] = Math.min(20, was + (c.up[a] ?? 0) + extra); got.push(`${MGR_SKILL[a].toLowerCase()} from ${was} to ${g[a]}`); }
+  g.courses = [...(g.courses ?? []), on.k]; g.rep = clamp(g.rep + (c.once ? 5 : 1.5), 1, 98); mail(g.name, `Course finished: ${c.name.toLowerCase()}`, `Thank you for backing me. It has improved my ${got.join(', and my ')}. Other clubs will notice too.`, 'staff'); news({ cat: 'manager', mine: true, title: `${g.name} completes ${c.name.toLowerCase()} course`, body: `The ${me().name} manager has been studying alongside the day job.` });
+}

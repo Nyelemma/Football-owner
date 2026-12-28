@@ -24,3 +24,31 @@ const YK = { recruit: { name: 'Youth recruitment', base: 9_000, desc: 'More tria
 export const YOUTH_INVEST = YK; export type YKey = keyof typeof YK;
 export const youthNext = (k: YKey) => { const l = my().youth[k] + 1; return l > 6 ? null : { to: l, cost: nice(YK[k].base * Math.pow(4.2, l - 1)) }; };
 export function youthInvest(k: YKey): string | null { const n = youthNext(k); if (!n) return 'Already at the highest level.'; if (!canPay(n.cost)) return `You need ${money(n.cost)}.`; spend('academy', n.cost); my().youth[k] = n.to; S.owner.style.youth = clamp(S.owner.style.youth + 3, 0, 100); me().yth = clamp(me().yth + 0.7, 0, 20); return null; }
+
+// ---------- handing the academy to its staff ----------
+const firstTeamSize = () => squadOf(S.me).filter((p) => !p.youth).length;
+export const academyLead = () => my().staff.find((x) => x.role === 'academy');
+/** How the staff see a player: a better head of academy makes fewer mistakes. */
+const judged = (p: Player) => p.pa + gauss() * clamp(5 - staffQ('academy', 0) * 0.3, 0.5, 5);
+/**
+ * The staff sign those who are ready or too good to lose, and let go of those who will not make it.
+ * They only sign players the wage budget covers, and leave a talented player they cannot sign for the owner to decide.
+ */
+export function delegateYouth(deadline = false): { up: string[]; out: string[] } {
+  const lv = TIERS[myTier()].ability, up: string[] = [], out: string[] = []; let room = my().budget.wage - squadOf(S.me).reduce((n, p) => n + (p.youth ? 0 : p.wage), 0);
+  for (const p of [...youths()].sort((x, y) => y.ca - x.ca)) {
+    const pot = judged(p), last = p.age >= 19 && deadline; const good = pot >= lv + 1; const ready = p.age >= 17 && p.ca >= lv - 5 && pot >= lv - 1;
+    if (ready || (last && good)) { const w = promoteWage(p); if (w <= room && firstTeamSize() < 28 && !promote(p.id)) { room -= w; up.push(p.name); } continue; }
+    if (last ? !good : p.age >= 18 && pot < lv - 9) { out.push(p.name); releaseYouth(p.id); }
+  }
+  return { up, out };
+}
+/** Improves the cheapest area when it takes only a small part of the club's cash. */
+export function delegateYouthSpend(): string | null {
+  if (my().crisis || me().bal <= 0) return null; const k = (Object.keys(YK) as YKey[]).filter((x) => youthNext(x)).sort((x, y) => youthNext(x)!.cost - youthNext(y)!.cost)[0]; if (!k) return null; const c = youthNext(k)!.cost; if (c > me().bal * 0.08) return null; return youthInvest(k) ? null : `${YK[k].name} for ${money(c)}`;
+}
+export const listOf = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0] ?? '');
+export function runAcademy(deadline = false): string {
+  const r = S.settings.autoYouth ? delegateYouth(deadline) : { up: [], out: [] }; const sp = S.settings.autoYouthSpend && !deadline ? delegateYouthSpend() : null;
+  const t = [r.up.length && `Signed for the first team: ${listOf(r.up)}.`, r.out.length && `Released: ${listOf(r.out)}.`, sp && `Invested in ${sp[0].toLowerCase()}${sp.slice(1)}.`].filter(Boolean).join(' '); if (t) mail(academyLead()?.name ?? 'Academy coaches', 'Academy update', t, 'academy'); return t;
+}

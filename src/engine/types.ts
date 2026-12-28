@@ -53,6 +53,8 @@ export interface Manager {
   wage: number; exp: number; since: number;
   rel: number; // relationship with chairman
   w: number; d: number; l: number;
+  /** The course the manager is on, and the ones already finished. */
+  course?: { k: string; left: number; weeks: number }; courses?: string[];
 }
 
 export interface BadgeSpec {
@@ -234,7 +236,7 @@ export interface GameState {
   reports: MatchReport[]; myResults: MyResult[];
   winners: { s: number; comp: string; club: number; name: string }[];
   euro: { champions: number[]; shield: number[] };
-  settings: { report: boolean; autosave: boolean; autoRenew: boolean; autoFill: boolean };
+  settings: { report: boolean; autosave: boolean; autoRenew: boolean; autoFill: boolean; autoYouth?: boolean; autoYouthSpend?: boolean };
   scenario: string; started: string;
   legacyFrom?: number;
 }

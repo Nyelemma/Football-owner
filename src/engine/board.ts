@@ -48,5 +48,14 @@ export function skipMeeting(id: number): void { const mt = my().board.meetings.f
 
 // ---------- shares ----------
 export function sellShares(pct: number, to: string, price: number, agenda: BoardMember['agenda']): void { const b = my().board; b.stake -= pct; earn('invest', price); b.members.push({ id: uid(), name: to, role: `Shareholder (${pct}%)`, agenda, conf: 62, stake: pct, since: S.s }); news({ cat: 'ownership', mine: true, big: true, title: `${to} buys ${pct}% of ${me().name}`, body: `The investment brings ${money(price)} into the club and a new voice to the boardroom.` }); }
-export function buyBack(id: number): string | null { const b = my().board, m = b.members.find((x) => x.id === id); if (!m?.stake) return 'No shares to buy.'; const c = nice((valuation() * m.stake * 1.18) / 100); if (S.owner.wealth < c) return `You need ${money(c)} of personal funds.`; S.owner.wealth -= c; b.stake += m.stake; b.members = b.members.filter((x) => x !== m); return null; }
+/** What a shareholder wants for all of their shares: the going rate plus a premium. */
+export const buyBackPrice = (m: BoardMember) => nice((valuation() * m.stake * 1.18) / 100);
+/** Buys a shareholder out. The money is yours or the club's; either way the shares become yours. */
+export function buyBack(id: number, src: 'owner' | 'club' = 'owner'): string | null {
+  const b = my().board, m = b.members.find((x) => x.id === id); if (!m?.stake) return 'Those shares are no longer for sale.'; const c = buyBackPrice(m);
+  if (src === 'owner') { if (S.owner.wealth < c) return `They want ${money(c)} and you have ${money(S.owner.wealth)} of your own money. No money has been spent.`; S.owner.wealth -= c; }
+  else { if (!canPay(c)) return `They want ${money(c)} and the club has ${money(Math.max(0, me().bal))} in the bank. No money has been spent.`; spend('dividend', c); my().sup.happy = clamp(my().sup.happy - 2, 0, 100); b.members.forEach((x) => { if (x.agenda === 'finance') x.conf = clamp(x.conf - 5, 0, 100); }); }
+  b.members = b.members.filter((x) => x !== m); b.stake = Math.min(100, b.stake + m.stake); S.decisions = S.decisions.filter((d) => !(d.kind === 'dividend' && d.data?.id === id));
+  news({ cat: 'ownership', mine: true, title: `${S.owner.name} buys out ${m.name}`, body: `${money(c)} buys the ${m.stake}% holding. ${S.owner.name} now owns ${b.stake}% of ${me().name}.` }); return null;
+}
 export { borrow, canPay, invest };
