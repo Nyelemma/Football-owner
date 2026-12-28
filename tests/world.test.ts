@@ -1,0 +1,11 @@
+import { describe, expect, it } from 'vitest';
+import { S, start, season, me, my, sum, week } from './helpers';
+import { sensible } from './bot';
+import { DIVS } from '../src/engine/data';
+import { squadOf } from '../src/engine/ctx';
+import { totIn, totOut } from '../src/engine/finance';
+import { integrity } from './integrity';
+void totIn; void totOut; void my; void sum;
+describe('a neglected club', () => { it('survives an owner who never intervenes, without crashing', () => { start('nonleague', 31); for (let i = 0; i < 4 && S.phase === 'playing'; i++) season(); expect(squadOf(S.me).length).toBeGreaterThan(10); integrity(); }); });
+describe('same seed, same world', () => { it('is deterministic', () => { const run = () => { start('nonleague', 77); for (let i = 0; i < 20; i++) week(); return JSON.stringify([me().bal, S.divs.map((d) => d.rows), S.r]); }; expect(run()).toBe(run()); }); });
+describe('promotion and relegation', () => { it('moves the right clubs', () => { start('nonleague', 40); const before = S.divs.map((d) => new Set(d.rows.map((r) => r.id))); season(sensible); const pl = S.divs[0].rows.map((r) => r.id).filter((x) => !before[0].has(x)); expect(pl.length).toBe(3); expect(pl.every((x) => before[1].has(x))).toBe(true); const l2 = S.divs[3].rows.map((r) => r.id).filter((x) => !before[3].has(x)); expect(l2.filter((x) => before[4].has(x)).length).toBe(2); }); });
