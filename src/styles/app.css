@@ -78,3 +78,4 @@ main { margin-left: var(--side); padding: 26px 24px 70px; } .page { max-width: 1
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 [role=dialog]:focus, [tabindex="-1"]:focus { outline: none; } @media (max-width: 760px) { th button { min-height: 40px; } }
+@media (max-width: 760px) { .preview { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; padding: 12px 14px; text-align: left; justify-items: start; align-items: center; } .preview > svg, .preview > img, .preview > span:first-child { width: 56px !important; height: auto; } .preview h2 { font-size: 1.2rem !important; } .preview p.soft, .preview > .tag { display: none; } .preview .row { gap: 6px !important; flex-wrap: nowrap; } .preview .row svg { width: 38px; height: auto; } }
