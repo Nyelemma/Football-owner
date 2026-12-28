@@ -14,6 +14,7 @@ export function exposure(): { label: string; v: number }[] {
   return [
     { label: 'Club reputation', v: clamp(1 + (c.rep - t.repBase) * 0.028, 0.55, 1.9) }, { label: 'Attendances', v: clamp(Math.pow(att / t.gate, 0.4), 0.6, 1.6) }, { label: 'League position', v: clamp(1.13 - (pos - 1) * 0.012, 0.84, 1.13) },
     { label: 'Media centre & reach', v: 1 + mod('press') * 0.04 + cl('international') * 0.06 }, { label: 'Commercial team', v: 0.86 + staffQ('commercial', 0) * 0.018 + cl('partnerships') * 0.05 }, { label: 'Supporter mood', v: clamp(0.8 + m.sup.happy * 0.0034, 0.8, 1.14) },
+    ...(S.empire.clubs.some((o) => o.partner.commercial) ? [{ label: 'Club network', v: 1 + S.empire.clubs.filter((o) => o.partner.commercial).length * (styleLvl('empire') >= 3 ? 0.0375 : 0.03) }] : []),
     { label: 'Ground', v: clamp(Math.pow(c.cap / (t.gate * 1.4), 0.12), 0.85, 1.2) }, { label: 'Owner standing', v: 1 + S.owner.rep * 0.0012 + (styleLvl('investor') >= 2 ? 0.06 : 0) },
   ];
 }
