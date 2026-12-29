@@ -29,7 +29,7 @@ export interface Player {
   st: SeasonStat;
   car: { ap: number; g: number; as: number };
   /** totals for the current club */
-  here: { ap: number; g: number; as: number; since: number; fee: number };
+  here: { ap: number; g: number; as: number; since: number; fee: number; cs?: number; yc?: number; rc?: number; rs?: number; /** first season with clean sheets and cards, if earlier ones were not kept */ from?: number };
   list?: 'sale' | 'loan';
   ask?: number;
   req?: boolean; // transfer request handed in

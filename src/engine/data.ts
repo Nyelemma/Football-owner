@@ -32,6 +32,8 @@ export const LAST_LEAGUE_WEEK = 44;
 export const PLAYOFF_SF = 45;
 export const PLAYOFF_F = 46;
 export const AWARDS_WEEK = 47;
+/** Sponsors renew and the board reviews the season once promotion and relegation are settled. */
+export const REVIEW_WEEK = 48;
 export const SEASON_WEEKS = 52;
 /** weeks (inclusive) in which registered transfers and loans can be completed */
 export const WINDOWS: [number, number][] = [[0, 9], [26, 31], [47, 51]];

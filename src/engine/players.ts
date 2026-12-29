@@ -81,3 +81,10 @@ export function develop(p: Player, env: number, played: number): void {
   }
 }
 export const avgRating = (p: Player) => (p.st.ap ? p.st.rs / p.st.ap : 0);
+
+/** Everything a player has done for his current club. Older careers did not keep all of it, so the rest is worked out from past seasons. */
+export function clubTotals(p: Player) {
+  const h = p.here; if (h.rs !== undefined) return { ap: h.ap, g: h.g, as: h.as, cs: h.cs ?? 0, yc: h.yc ?? 0, rc: h.rc ?? 0, rs: h.rs, from: h.from }; const z = { ap: h.ap, g: h.g, as: h.as, cs: 0, yc: 0, rc: 0, rs: 0, from: undefined as number | undefined }; if (!h.ap) return z;
+  const past = (p.hist ?? []).filter((x) => x.s >= h.since), n = past.reduce((a, x) => a + x.ap, 0), k = p.st.ap ? Math.max(0, Math.min(1, (h.ap - n) / p.st.ap)) : 0; const seen = n + p.st.ap * k;
+  return { ...z, cs: Math.round(p.st.cs * k), yc: Math.round(p.st.yc * k), rc: Math.round(p.st.rc * k), rs: seen ? ((past.reduce((a, x) => a + x.r * x.ap, 0) + p.st.rs * k) / seen) * h.ap : 0, from: n > 0 || seen < h.ap ? S.s : undefined };
+}

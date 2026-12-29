@@ -1,9 +1,9 @@
 import type { BoardMember, Meeting, Motion } from './types';
 import { S, avg, clamp, me, money, my, myTier, nice, pick, sum, uid } from './ctx';
-import { PLANS, TIERS } from './data';
+import { PLANS, REVIEW_WEEK, TIERS } from './data';
 import { annualTurnover, borrow, canPay, earn, ffpStatus, invest, opsCost, playerWages, profit, spend, styleLvl, totalDebt, valuation } from './finance';
 import { personName } from './players';
-import { posOf } from './competitions';
+import { computeMoves, outcomeText, posOf } from './competitions';
 import { expectedPos, setTicket } from './supporters';
 import { build, nextUpgrade } from './stadium';
 import { sackManager } from './staff';
@@ -38,8 +38,8 @@ const MOTIONS: Record<string, { make: () => Motion | null; apply: (o: string) =>
 };
 const comFund = () => nice(annualTurnover() * 0.008 + 1500);
 export function callMeeting(w: number): void {
-  const names: Record<number, [string, string[]]> = { 2: ['Pre-season board meeting', ['budget', ...(S.s - my().board.planS >= 3 || !my().board.plan ? ['plan'] : ['finance']), 'works']], 15: ['Autumn board meeting', ['finance', 'manager', 'community']], 28: ['January board meeting', ['finance', 'manager', 'works']], 41: ['End-of-season board meeting', ['tickets', 'works', 'finance']] }; const n = names[w]; if (!n) return; const motions = n[1].map((k) => MOTIONS[k].make()).filter((x): x is Motion => !!x); const mt: Meeting = { id: uid(), s: S.s, w: S.w, title: n[0], motions, done: false, minutes: [] }; my().board.meetings.unshift(mt); if (my().board.meetings.length > 24) my().board.meetings.length = 24;
-  decide({ kind: 'meeting', data: { id: mt.id }, pri: 'high', title: n[0], body: `The directors are ready. On the agenda: ${motions.map((m) => m.title.toLowerCase()).join(', ')}.`, from: 'Company secretary', def: 'skip', weeks: 2, link: 'boardroom', choices: [{ id: 'attend', label: 'Go to the boardroom', tone: 'good' }, { id: 'skip', label: 'Send your apologies', note: 'Directors decide without you' }] });
+  const names: Record<number, [string, string[]]> = { 2: ['Pre-season board meeting', ['budget', ...(S.s - my().board.planS >= 3 || !my().board.plan ? ['plan'] : ['finance']), 'works']], 15: ['Autumn board meeting', ['finance', 'manager', 'community']], 28: ['January board meeting', ['finance', 'manager', 'works']], [REVIEW_WEEK]: ['End-of-season board meeting', ['tickets', 'works', 'finance']] }; const n = names[w]; if (!n || my().board.meetings.some((x) => x.s === S.s && x.title === n[0])) return; const how = w === REVIEW_WEEK ? `The season is over: ${outcomeText(me().div, posOf(me()), computeMoves()[S.me]).toLowerCase()}. ` : ''; const motions = n[1].map((k) => MOTIONS[k].make()).filter((x): x is Motion => !!x); const mt: Meeting = { id: uid(), s: S.s, w: S.w, title: n[0], motions, done: false, minutes: [] }; my().board.meetings.unshift(mt); if (my().board.meetings.length > 24) my().board.meetings.length = 24;
+  decide({ kind: 'meeting', data: { id: mt.id }, pri: 'high', title: n[0], body: `${how}The directors are ready. On the agenda: ${motions.map((m) => m.title.toLowerCase()).join(', ')}.`, from: 'Company secretary', def: 'skip', weeks: 2, link: 'boardroom', choices: [{ id: 'attend', label: 'Go to the boardroom', tone: 'good' }, { id: 'skip', label: 'Send your apologies', note: 'Directors decide without you' }] });
 }
 export function voteMotion(mt: Meeting, m: Motion, opt: string): string {
   if (m.chosen) return ''; const o = m.opts.find((x) => x.id === opt); if (!o) return ''; m.chosen = opt; my().board.members.forEach((b, i) => { const v = o.votes[i] ?? 0; b.conf = clamp(b.conf + v * 3.2, 0, 100); }); const r = MOTIONS[m.id].apply(opt); mt.minutes.push(`${m.title}: ${r}`); if (mt.motions.every((x) => x.chosen)) { mt.done = true; S.decisions = S.decisions.filter((d) => !(d.kind === 'meeting' && d.data?.id === mt.id)); my().board.members.forEach((b) => { b.conf = clamp(b.conf + 1.5, 0, 100); }); } return r;

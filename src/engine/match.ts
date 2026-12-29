@@ -1,7 +1,7 @@
 import type { Club, LineupRow, MatchEvent, MatchReport, Player, Pos, XgPair } from './matchtypes';
 import { S, chance, clamp, club, hash, pick, rf, ri, rnd, uid, weighted } from './ctx';
 import { POS } from './data';
-import { personName } from './players';
+import { clubTotals, personName } from './players';
 import { XI, pickXI, strength } from './clubs';
 
 export interface Result { hg: number; ag: number; pens?: [number, number]; report?: MatchReport }
@@ -16,15 +16,17 @@ function side(c: Club, big: boolean): Side {
   if (c.ab) return { c, xi: [], att: c.ab + 1, def: c.ab + 1, ghost: ['GK', 'RB', 'CB', 'CB', 'LB', 'DM', 'CM', 'AM', 'RW', 'LW', 'ST'].map((pos) => ({ n: personName(0, pick(['ESP', 'ITA', 'GER', 'FRA', 'POR', 'NED', 'BRA', 'ARG', 'DEN'])).name, pos: pos as Pos })) };
   const xi = pickXI(c, big); const s = strength(c, xi); return { c, xi, att: s.att, def: s.def };
 }
+const tally = (p: Player, k: 'cs' | 'yc' | 'rc' | 'rs', n = 1) => { if (p.here.rs !== undefined) p.here[k] = (p.here[k] ?? 0) + n; };
 const K = 0.052;
 /** Plays one match. Expected goals come from attack against defence, then goals are drawn from a Poisson distribution. */
 export function play(hId: number, aId: number, o: MatchOpts): Result {
   const h = club(hId), a = club(aId); const big = !!o.ko || !!o.derby; const H = side(h, big), A = side(a, big);
+  for (const X of [H, A]) if (X.c.id === S.me) for (const x of X.xi) if (x.p.here.rs === undefined) Object.assign(x.p.here, clubTotals(x.p));
   const adv = o.neutral ? 0 : 1.7 + ((o.atmos ?? 50) - 50) * 0.028 + (o.homeBoost ?? 0);
   const luck = () => rf(-1.6, 1.6);
   const xh = clamp(1.3 * Math.exp(K * (H.att - A.def + adv + luck())), 0.18, 5.2), xa = clamp(1.3 * Math.exp(K * (A.att - H.def - adv * 0.75 + luck())), 0.15, 5.2);
   let red: 0 | 1 | null = null, redMin = 0; const ev: MatchEvent[] = [];
-  const cards = (S1: Side, i: 0 | 1) => { for (const x of S1.xi) { const pr = 0.115 * (x.p.per === 'temperamental' ? 1.7 : 1) * (1.25 - S1.c.mgr.dis * 0.025) * (['DM', 'CB'].includes(x.slot) ? 1.3 : x.slot === 'GK' ? 0.2 : 1) * (o.derby ? 1.3 : 1); if (chance(pr)) { x.p.st.yc++; ev.push({ m: ri(12, 90), t: 'yellow', side: i, p: x.p.name, pid: x.p.id }); if (o.league && x.p.st.yc % 5 === 0) x.p.sus = (x.p.sus ?? 0) + 1; } else if (red === null && chance(0.0028)) { red = i; redMin = ri(20, 85); x.p.st.rc++; x.p.sus = (x.p.sus ?? 0) + (chance(0.3) ? 3 : 1); ev.push({ m: redMin, t: 'red', side: i, p: x.p.name, pid: x.p.id }); } } };
+  const cards = (S1: Side, i: 0 | 1) => { for (const x of S1.xi) { const pr = 0.115 * (x.p.per === 'temperamental' ? 1.7 : 1) * (1.25 - S1.c.mgr.dis * 0.025) * (['DM', 'CB'].includes(x.slot) ? 1.3 : x.slot === 'GK' ? 0.2 : 1) * (o.derby ? 1.3 : 1); if (chance(pr)) { x.p.st.yc++; tally(x.p, 'yc'); ev.push({ m: ri(12, 90), t: 'yellow', side: i, p: x.p.name, pid: x.p.id }); if (o.league && x.p.st.yc % 5 === 0) x.p.sus = (x.p.sus ?? 0) + 1; } else if (red === null && chance(0.0028)) { red = i; redMin = ri(20, 85); x.p.st.rc++; tally(x.p, 'rc'); x.p.sus = (x.p.sus ?? 0) + (chance(0.3) ? 3 : 1); ev.push({ m: redMin, t: 'red', side: i, p: x.p.name, pid: x.p.id }); } } };
   cards(H, 0); cards(A, 1);
   const rem = red === null ? 0 : (90 - redMin) / 90; let fh = red === 0 ? 1 - 0.42 * rem : red === 1 ? 1 + 0.35 * rem : 1; let fa = red === 1 ? 1 - 0.42 * rem : red === 0 ? 1 + 0.35 * rem : 1;
   let hg = Math.min(9, poisson(xh * fh)), ag = Math.min(9, poisson(xa * fa)); let pens: [number, number] | undefined;
@@ -39,7 +41,7 @@ export function play(hId: number, aId: number, o: MatchOpts): Result {
     for (const x of X.xi) {
       const p = x.p; const mine = ev.filter((e) => e.t === 'goal' && e.pid === p.id).length, as = ev.filter((e) => e.t === 'goal' && e.as === p.name).length;
       let r = 6.45 + (gf - ga) * 0.17 + mine * 0.85 + as * 0.5 + (ga === 0 && ['GK', 'CB', 'RB', 'LB', 'DM'].includes(x.slot) ? 0.5 : 0) + rf(-1, 1) * (1.15 - p.con * 0.035) - ev.filter((e) => e.t === 'red' && e.pid === p.id).length * 1.6; r = +clamp(r, 3.5, 10).toFixed(1);
-      p.st.ap++; p.here.ap++; p.car.ap++; p.st.rs += r; p.bench = 0; if (ga === 0 && (x.slot === 'GK' || x.slot === 'CB' || x.slot === 'RB' || x.slot === 'LB')) p.st.cs++;
+      p.st.ap++; p.here.ap++; p.car.ap++; p.st.rs += r; tally(p, 'rs', r); p.bench = 0; if (ga === 0 && (x.slot === 'GK' || x.slot === 'CB' || x.slot === 'RB' || x.slot === 'LB')) { p.st.cs++; tally(p, 'cs'); }
       p.frm = +(p.frm * 0.72 + r * 0.28).toFixed(2); p.fit = Math.max(40, p.fit - ri(9, 15) * press * (p.age > 31 ? 1.2 : 1)); rows.push({ id: p.id, n: p.name, pos: x.slot, r });
     } if (!X.xi.length) X.ghost!.forEach((g) => rows.push({ id: 0, n: g.n, pos: g.pos, r: +clamp(6.4 + (gf - ga) * 0.2 + rf(-0.8, 0.8) + ev.filter((e) => e.t === 'goal' && e.p === g.n).length * 0.8, 4, 10).toFixed(1) }));
     const o2 = POS; return rows.sort((p, q) => o2.indexOf(p.pos) - o2.indexOf(q.pos));

@@ -33,7 +33,7 @@ export async function saveNow(manual = false): Promise<void> {
 }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && S?.settings.autosave) void saveNow(); });
 
-export function enter(state: GameState, slot = newId(), name = ''): void { setState(state); ui.slot = slot; ui.slotName = name || (state.phase === 'playing' ? state.clubs[state.me].name : state.owner.name); ui.screen = 'game'; ui.week = null; go(''); bump(); void persist(); void saveNow(); }
+export function enter(state: GameState, slot = newId(), name = ''): void { rebase(); setState(state); ui.slot = slot; ui.slotName = name || (state.phase === 'playing' ? state.clubs[state.me].name : state.owner.name); ui.screen = 'game'; ui.week = null; go(''); bump(); void persist(); void saveNow(); }
 export async function leaveGame(): Promise<void> { await saveNow(); ui.screen = 'start'; ui.week = null; go(''); bump(); }
 
 // ---------- time ----------
@@ -50,6 +50,21 @@ export function choose(id: number, choice: string): void {
 }
 
 // ---------- address ----------
-export const go = (p: string) => { if (location.hash !== `#/${p}`) location.hash = `/${p}`; window.scrollTo({ top: 0 }); };
+export const go = (p: string) => { if (location.hash !== `#/${p}`) location.hash = `/${p}`; else window.scrollTo({ top: 0 }); };
+/** The game keeps its own list of screens visited: browsers drop history entries in long sessions, and Back must never leave the game. */
+let trail: { h: string; y: number }[] = [], at = 0, returning = false; const web = typeof window !== 'undefined';
+const screenOf = (h: string) => { const [a, b] = h.replace(/^#\/?/, '').split('/'); return a === 'player' || a === 'club' ? `${a}/${b}` : a; };
+if (web) {
+  history.scrollRestoration = 'manual'; trail = [{ h: location.hash, y: 0 }]; history.replaceState({ at }, '');
+  addEventListener('hashchange', () => {
+    const h = location.hash, was = trail[at], known = returning ? at - 1 : (history.state?.at as number | undefined); returning = false; if (was) was.y = window.scrollY; const same = !!was && screenOf(was.h) === screenOf(h);
+    if (known === undefined) { at++; trail.length = at; trail[at] = { h, y: 0 }; if (!same) window.scrollTo(0, 0); }
+    else { at = known; if (trail[at]?.h !== h) trail[at] = { h, y: 0 }; const y = trail[at].y; if (!same) for (const ms of [0, 120]) setTimeout(() => { if (location.hash === h) window.scrollTo(0, y); }, ms); }
+    history.replaceState({ at }, '');
+  });
+}
+/** A career has just been opened: there is nothing in the game to go back to yet. */
+const rebase = () => { if (!web) return; trail = []; at = location.hash === '#/' ? 0 : -1; if (at === 0) { trail = [{ h: '#/', y: 0 }]; history.replaceState({ at }, ''); } };
+export const back = () => { const p = trail[at - 1]; if (!p) return go(''); returning = true; location.replace(p.h || '#/'); };
 export const href = (p: string) => `#/${p}`;
 export function useRoute(): string[] { const h = useSyncExternalStore((f) => { addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, () => location.hash); return h.replace(/^#\/?/, '').split('/'); }

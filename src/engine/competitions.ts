@@ -131,6 +131,8 @@ export function computeMoves(): Record<number, number> {
   for (const d of [0, 1, 2, 3]) for (const c of downs[d]) mv[c] = d + 1; const nl = [...downs[4]].sort((a, b) => (S.clubs[a].region === 'N' ? 0 : 1) - (S.clubs[b].region === 'N' ? 0 : 1) || a - b); nl.forEach((c, i) => { mv[c] = i < 2 ? 5 : 6; });
   for (const c of downs[5]) mv[c] = 7; for (const c of downs[6]) mv[c] = 8; return mv;
 }
+/** The division a club will play in next: known once the last play-off final is over. */
+export const nextDiv = (c: Club): number => (S.w > PLAYOFF_F ? computeMoves()[c.id] ?? c.div : c.div);
 export function outcomeText(divId: number, pos: number, to?: number): string {
   const d = DIVS[divId]; const up = to !== undefined && DIVS[to].tier < d.tier, down = to !== undefined && DIVS[to].tier > d.tier; if (up) return pos === 1 ? 'Champions, promoted' : pos <= d.up ? 'Promoted' : 'Promoted through the play-offs'; if (down) return 'Relegated'; if (pos === 1) return 'Champions'; if (d.po && pos > d.up && pos <= d.up + 4) return 'Lost in the play-offs'; return `Finished ${ord(pos)}`;
 }
