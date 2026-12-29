@@ -226,7 +226,7 @@ export const COMM: Record<string, { name: string; desc: string; effect: (l: numb
 export const STAFF_ROLES: Record<string, { name: string; wage: number; attrs: [string, string, string]; does: string }> = {
   assistant: { name: 'Assistant manager', wage: 0.35, attrs: ['Tactics', 'Man management', 'Coaching'], does: 'Adds to match preparation and squad morale.' },
   coach: { name: 'First-team coach', wage: 0.25, attrs: ['Coaching', 'Fitness', 'Discipline'], does: 'Speeds up player development.' },
-  scout: { name: 'Chief scout', wage: 0.22, attrs: ['Judging ability', 'Judging potential', 'Network'], does: 'More accurate reports and faster scouting.' },
+  scout: { name: 'Chief scout', wage: 0.22, attrs: ['Judging ability', 'Judging potential', 'Network'], does: 'Recommends signings, writes more accurate reports and scouts faster.' },
   physio: { name: 'Head physio', wage: 0.18, attrs: ['Treatment', 'Prevention', 'Fitness'], does: 'Fewer injuries and quicker recoveries.' },
   dof: { name: 'Director of football', wage: 0.4, attrs: ['Negotiation', 'Squad planning', 'Contacts'], does: 'Better transfer terms and squad advice.' },
   commercial: { name: 'Commercial director', wage: 0.3, attrs: ['Sales', 'Brand', 'Negotiation'], does: 'Raises sponsor and merchandise income.' },

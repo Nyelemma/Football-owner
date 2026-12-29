@@ -5,7 +5,7 @@ import { news } from './news';
 
 export const IN_NAMES: Record<InCat, string> = {
   tickets: 'Matchday tickets', season: 'Season tickets', hospitality: 'Hospitality & boxes', matchday: 'Bars, food & parking', sponsorship: 'Sponsorship',
-  merch: 'Merchandise', commercial: 'Events, membership & other', tv: 'Broadcasting', prize: 'Prize money', transfersIn: 'Player sales', invest: 'Owner investment',
+  merch: 'Merchandise', commercial: 'Events, membership & other', tv: 'Broadcasting', prize: 'Prize money', promotion: 'Promotion bonus', parachute: 'Parachute payments', transfersIn: 'Player sales', invest: 'Owner investment',
   loanIn: 'Loans drawn', empireIn: 'Club network', otherIn: 'Other income',
 };
 export const OUT_NAMES: Record<OutCat, string> = {
@@ -67,15 +67,31 @@ export function commercialRun(): number { const a = TIERS[myTier()].sponsor / 52
 export const programmeCost = (id: string) => Math.round(PROGRAMMES[id].cost * (TIERS[myTier()].ops * 0.45 + 350));
 export const academyCost = () => { const y = my().youth; const t = TIERS[myTier()].ops; return Math.round((y.recruit * 0.02 + y.scouting * 0.02 + y.science * 0.022) * (t * 0.55 + 500)); };
 
+// ---------- going up and coming down ----------
+/** One-off payment from the league for reaching a tier. */
+export const PROMOTION_BONUS = [15_000_000, 2_000_000, 325_000, 150_000, 55_000, 30_000];
+/** Share of the lost broadcasting money still paid after relegation from each tier, season by season. */
+const PARACHUTE = [[0.42, 0.28, 0.14], [0.2, 0.1], [0.5, 0.25], [0.25, 0.12], [0.4, 0.2], [0.4, 0.2]];
+/** Weekly payment in each season after relegation from this tier. */
+export const parachuteFor = (from: number): number[] => (PARACHUTE[from] ?? []).map((k) => Math.round((TIERS[from].tv - TIERS[from + 1].tv) * k));
+/** Payments running now. They stop for good if the club climbs back to the level it fell from. */
+export function parachutes(): { from: number; weekly: number; last: number }[] {
+  const m = my(); if (m.know[-7] !== undefined) { (m.para ??= []).push({ from: 0, s: m.know[-7] }); delete m.know[-7]; } if (!m.para) return []; m.para = m.para.filter((x) => S.s <= x.s || (myTier() > x.from && S.s - x.s <= parachuteFor(x.from).length));
+  return m.para.filter((x) => S.s > x.s).map((x) => ({ from: x.from, weekly: parachuteFor(x.from)[S.s - x.s - 1], last: x.s + parachuteFor(x.from).length }));
+}
+export const parachuteWeekly = () => sum(parachutes().map((x) => x.weekly));
+/** Income that says nothing about next year. */
+const oneOff = (f: Pick<FinSeason, 'in'>) => (f.in.transfersIn ?? 0) + (f.in.promotion ?? 0);
+
 // ---------- borrowing ----------
 export const totalDebt = () => sum(my().loans.map((l) => l.left));
 export function annualTurnover(): number {
   const f = my().fin; const last = f.seasons[f.seasons.length - 1];
-  const t = TIERS[myTier()]; const est = t.tv * 52 + t.sponsor * 0.7 + t.gate * t.price * 23;
+  const t = TIERS[myTier()]; const est = (t.tv + parachuteWeekly()) * 52 + t.sponsor * 0.7 + t.gate * t.price * 23;
   const cur = f.cur, wk = Math.max(1, S.w + 1);
-  const run = totIn(cur, true) - (cur.in.transfersIn ?? 0);
+  const run = totIn(cur, true) - oneOff(cur);
   const now = wk > 20 ? (run / wk) * 52 : est;
-  return last ? (totIn(last, true) - (last.in.transfersIn ?? 0)) * 0.5 + now * 0.5 : (est + now) / 2;
+  return last ? (totIn(last, true) - oneOff(last)) * 0.5 + now * 0.5 : (est + now) / 2;
 }
 export function loanOffers(): { kind: Loan['kind']; name: string; max: number; rate: number; years: number; note: string }[] {
   const T = annualTurnover(), D = totalDebt(), base = 0.075 - (staffQ('finance', 1) - 10) * 0.0012 - (prudentLvl() >= 1 ? 0.0075 : 0) + clamp(D / Math.max(1, T), 0, 2) * 0.02;

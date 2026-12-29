@@ -104,7 +104,7 @@ export interface MatchReport {
 export interface LineupRow { id: number; n: string; pos: Pos; r: number }
 
 export type InCat =
-  | 'tickets' | 'season' | 'hospitality' | 'matchday' | 'sponsorship' | 'merch' | 'commercial' | 'tv' | 'prize'
+  | 'tickets' | 'season' | 'hospitality' | 'matchday' | 'sponsorship' | 'merch' | 'commercial' | 'tv' | 'prize' | 'promotion' | 'parachute'
   | 'transfersIn' | 'invest' | 'loanIn' | 'empireIn' | 'otherIn';
 export type OutCat =
   | 'wages' | 'staff' | 'bonuses' | 'transfersOut' | 'fees' | 'maintenance' | 'construction' | 'academy' | 'interest'
@@ -186,6 +186,8 @@ export interface EmpireTarget {
 export type StyleKey = 'community' | 'prudent' | 'investor' | 'youth' | 'empire';
 export interface Objective { id: string; title: string; kind: string; target: number; s: number; reward: number; done?: boolean; failed?: boolean; who: string }
 
+export interface ScoutBrief { want: 'now' | 'future' | 'value' | 'loan'; pos: Pos | '' }
+export interface Recommendation { pid: number; club: number; why: string; want: ScoutBrief['want'] }
 export interface Mine {
   tickets: { match: number; season: number; hosp: number };
   st: { sold: number; price: number }; // season tickets
@@ -213,6 +215,8 @@ export interface Mine {
   exPlayers: Record<number, { n: string; pos: string; ap: number; g: number; as: number; from: number; to: number }>;
   seasonEvents: string[]; transfers: TransferLog[];
   objectives: Objective[];
+  brief?: ScoutBrief; recs?: Recommendation[]; recsAt?: number; // chief scout
+  para?: { from: number; s: number }[]; // relegations still being paid for
   promoted?: number; joined: number; streak: number;
 }
 

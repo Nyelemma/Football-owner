@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { S, abs, fmtDate, me, money, my, myTier, seasonName } from '../../engine/ctx';
 import { COMM, MERCH, PROGRAMMES, SLOTS, TIERS } from '../../engine/data';
 import type { FinSeason, FinWeek, InCat, OutCat, SponsorOffer } from '../../engine/types';
-import { annualTurnover, borrow, commercialRun, dividend, doneWeeks, ffpStatus, IN_NAMES, invest, loanOffers, maxDividend, OUT_NAMES, overdraft, playerWages, profit, programmeCost, repay, runway, staffWages, totalDebt, totIn, totOut, valuation } from '../../engine/finance';
+import { annualTurnover, borrow, commercialRun, dividend, doneWeeks, ffpStatus, IN_NAMES, invest, loanOffers, maxDividend, OUT_NAMES, overdraft, parachuteFor, parachutes, PROMOTION_BONUS, playerWages, profit, programmeCost, repay, runway, staffWages, totalDebt, totIn, totOut, valuation } from '../../engine/finance';
 import { commInvest, commNext, dropSponsor, exposure, marketValue, merchDemand, negotiate, seekSponsors, slotBlock, sponsorWeekly, unitCost } from '../../engine/commercial';
 import { gateAvg, moodFactors, seasonDemand, setTicket, toggleProgramme } from '../../engine/supporters';
 import { priceEffect, refPrice } from '../../engine/matchday';
@@ -32,7 +32,11 @@ export function Finance({ sub }: { sub: string }) {
 function Overview() {
   const m = my(); const w = doneWeeks(); const last = w.at(-1); const [p, set] = useState<Period>('month'); const d = periods(p);
   return <div className="grid"><Card className="c7" title="Bank balance"><Line label="Bank balance by week" data={w.slice(-52).map((x) => ({ x: fmtDate(x.s, x.w), y: x.bal }))} /></Card><Card className="c5" title="Latest week">{last ? <><dl className="kv"><dt>Money in</dt><dd>{money(totIn(last))}</dd><dt>Money out</dt><dd>{money(totOut(last))}</dd><dt><b>Net</b></dt><dd className={totIn(last) >= totOut(last) ? 'good' : 'badc'}><b>{money(totIn(last) - totOut(last))}</b></dd></dl><h3 style={{ margin: '18px 0 8px', fontSize: '1.05rem' }}>Fixed costs every week</h3><dl className="kv small"><dt>Players</dt><dd>{money(playerWages())}</dd><dt>Staff and manager</dt><dd>{money(staffWages())}</dd><dt>Loan payments</dt><dd>{money(m.loans.reduce((a, l) => a + l.weekly, 0))}</dd><dt>Sponsors pay you</dt><dd className="good">{money(sponsorWeekly())}</dd></dl></> : <Empty title="No weeks played yet" />}</Card>
-    <Card className="c12" title="Money in and out" action={<Periods p={p} set={set} />}><InOut data={d.series} /></Card></div>;
+    <Card className="c12" title="Money in and out" action={<Periods p={p} set={set} />}><InOut data={d.series} /></Card><LeagueMoney /></div>;
+}
+/** What going up or down is worth, and any parachute payments running now. */
+function LeagueMoney() {
+  const t = myTier(), up = PROMOTION_BONUS[t - 1], down = parachuteFor(t), on = parachutes(); return <Card className="c12" title="Promotion and relegation money"><dl className="kv">{on.map((x, i) => [<dt key={i}>Parachute payment after leaving the {TIERS[x.from].label}, until the end of {seasonName(x.last)}</dt>, <dd key={`${i}d`} className="good">{money(x.weekly)} a week</dd>])}{up ? <><dt>Bonus for promotion to the {TIERS[t - 1].label}</dt><dd>{money(up)}</dd></> : null}{down.map((x, i) => [<dt key={`p${i}`}>If relegated: parachute payment, season {i + 1}</dt>, <dd key={`p${i}d`}>{money(x)} a week</dd>])}</dl></Card>;
 }
 const Periods = ({ p, set }: { p: Period; set: (p: Period) => void }) => <div className="row wrap" role="group" aria-label="Period">{(['week', 'month', 'season', 'year'] as Period[]).map((x) => <button key={x} className={`btn sm ${p === x ? 'on' : ''}`} aria-pressed={p === x} onClick={() => set(x)}>{x[0].toUpperCase() + x.slice(1)}</button>)}</div>;
 function Reports() {

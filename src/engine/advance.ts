@@ -1,7 +1,7 @@
 import type { Player } from './types';
 import { S, abs, avg, chance, clamp, club, clubName, gauss, me, money, my, mySquad, myTier, nice, ord, pick, rf, ri, squadOf, sum, tierOf } from './ctx';
 import { AWARDS_WEEK, DIVS, PLAYOFF_F, PLAYOFF_SF, SEASON_WEEKS, TIERS } from './data';
-import { academyCost, blankSeason, curWeek, earn, ffpStatus, maintenance, opsCost, playerWages, serviceDebt, spend, staffQ, staffWages } from './finance';
+import { academyCost, blankSeason, curWeek, earn, ffpStatus, maintenance, opsCost, parachuteFor, parachuteWeekly, playerWages, PROMOTION_BONUS, serviceDebt, spend, staffQ, staffWages } from './finance';
 import { computeMoves, drawCups, playCups, playRound, posOf, runPlayoffs, slots, sortRows, startCups, startLeagues } from './competitions';
 import { develop, blankStat, roundWage, wageFor } from './players';
 import { makeManager, row, chemistry } from './clubs';
@@ -12,6 +12,7 @@ import { sellSeasonTickets, tickSupporters } from './supporters';
 import { caretaker, expireStaff, logManager, monthlyStaff, tickCourse } from './staff';
 import { devEnv, intake, monthlyYouth, runAcademy, youthDeadlines } from './academy';
 import { aiMarket, aiSquads, bidsForMine, delegateFill, delegateRenewals, depart, endLoans, firstTeam, log, tickScouting, valueOfMine } from './transfers';
+import { tickScout } from './scouting';
 import { callMeeting, tickBoard } from './board';
 import { crisisCheck, randomEvent, EVENTS } from './events';
 import { archiveSeason, checkRecords, legendCheck } from './history';
@@ -35,7 +36,7 @@ export function advanceWeek(): WeekReport {
   for (const d of S.divs) { const sl = slots(d.rounds.length)[w]; if (sl?.wk != null) playRound(d, sl.wk, false); }
   if (w === PLAYOFF_SF || w === PLAYOFF_F) runPlayoffs(w);
   matchBonuses(w); health(); moods();
-  tickCommercial(); tickSupporters(); tickStadium(); tickScouting(); tickBoard(); tickEmpire(); tickCourse();
+  tickCommercial(); tickSupporters(); tickStadium(); tickScouting(); tickScout(w); tickBoard(); tickEmpire(); tickCourse();
   aiMarket(); bidsForMine();
   if (w % 4 === 3) monthly(w);
   if (w === AWARDS_WEEK) awards();
@@ -51,8 +52,8 @@ export function advanceWeek(): WeekReport {
 }
 
 function weeklyMoney(w: number): void {
-  const t = TIERS[myTier()], m = my(); spend('wages', playerWages()); spend('staff', staffWages()); spend('ops', opsCost()); spend('maintenance', maintenance()); spend('academy', academyCost());
-  let tv = t.tv * (1 + mod('lights') * 0.03); const rel = m.know[-7]; if (rel !== undefined && myTier() === 1 && S.s - rel < 3) tv += TIERS[0].tv * [0, 0.42, 0.28][S.s - rel]; earn('tv', tv); serviceDebt();
+  const t = TIERS[myTier()]; spend('wages', playerWages()); spend('staff', staffWages()); spend('ops', opsCost()); spend('maintenance', maintenance()); spend('academy', academyCost());
+  earn('tv', t.tv * (1 + mod('lights') * 0.03)); earn('parachute', parachuteWeekly()); serviceDebt();
   const st = sellSeasonTickets(w); if (st) earn('season', st); void synergy;
 }
 function preSeason(w: number): void { const lv = w; for (const p of mySquad()) p.fit = clamp(p.fit + 6, 40, 100); if (w > 0) { const n = Math.min(me().cap, Math.round(me().fans * rf(0.08, 0.2))); earn('tickets', n * my().tickets.match * 0.4); } void lv; }
@@ -93,10 +94,11 @@ function worldMonth(w: number): void {
 function awards(): void {
   const mv = computeMoves(), m = my(), c = me();
   for (const d of S.divs) { const rows = sortRows(d.rows); const ch = club(rows[0].id); S.winners.push({ s: S.s, comp: d.name, club: ch.id, name: ch.name }); ch.honours.push({ s: S.s, t: `${d.name} champions` }); const downs = rows.filter((r) => mv[r.id] !== undefined && DIVS[mv[r.id]].tier > d.tier).map((r) => clubName(r.id)); const ups = rows.filter((r) => mv[r.id] !== undefined && DIVS[mv[r.id]].tier < d.tier).map((r) => clubName(r.id)); news({ cat: 'league', title: `${ch.name} are ${d.name} champions`, body: `${ups.length ? `Promoted: ${ups.join(', ')}. ` : ''}${downs.length ? `Relegated: ${downs.join(', ')}.` : ''}`, clubs: [ch.id], big: d.id === c.div || d.id === 0, mine: ch.id === S.me }); }
+  for (const [id, to] of Object.entries(mv)) { const x = club(+id), a = tierOf(x), b = DIVS[to].tier; if (x.id === S.me || a === b) continue; x.bal += b < a ? PROMOTION_BONUS[b] : (parachuteFor(a)[0] ?? 0) * 52; }
   const pos = posOf(c), d = DIVS[c.div], to = mv[c.id]; const t = TIERS[d.tier]; earn('prize', t.prize * (d.size - pos + 1)); const up = to !== undefined && DIVS[to].tier < d.tier, down = to !== undefined && !up; const cup = m.trophies.some((x) => x.s === S.s && !x.id.startsWith('league'));
   if (pos === 1) { m.trophies.push({ s: S.s, name: `${d.name} title`, id: `league${d.tier}` }); S.owner.trophies++; S.owner.ach.title ??= `${S.s}`; } endSeasonSponsors(up, pos <= 6, cup);
-  if (up) { S.owner.promotions++; m.promoted = S.s; S.owner.rep = clamp(S.owner.rep + 7, 0, 100); for (const g of ['core', 'family', 'casual'] as const) m.sup.groups[g] = clamp(m.sup.groups[g] + 18, 0, 100); m.board.members.forEach((b) => { b.conf = clamp(b.conf + 14, 0, 100); }); c.fans = Math.round(c.fans * 1.12); news({ cat: 'league', mine: true, big: true, title: `${c.name} are promoted to the ${DIVS[to].name}`, body: `${c.mgr.name}’s side finished ${ord(pos)}. The celebrations went on well into the night.` }); decide({ kind: 'celebrate', data: { s: S.s }, title: 'Promotion! How will the club celebrate?', body: `${c.name} will play in the ${DIVS[to].name} next season.`, from: 'Media manager', def: 'quiet', weeks: 3, choices: [{ id: 'parade', label: 'Open-top bus parade', note: 'A small cost, a lasting memory', tone: 'good' }, { id: 'bonus', label: 'Reward the players and staff', note: 'Bigger bonuses, loyal dressing room' }, { id: 'quiet', label: 'Keep the money in the bank' }] }); }
-  if (down) { S.owner.rep = clamp(S.owner.rep - 5, 0, 100); if (d.tier === 0) m.know[-7] = S.s; for (const g of ['core', 'family', 'casual'] as const) m.sup.groups[g] = clamp(m.sup.groups[g] - 14, 0, 100); m.board.members.forEach((b) => { b.conf = clamp(b.conf - 11, 0, 100); }); news({ cat: 'league', mine: true, big: true, title: `${c.name} relegated to the ${DIVS[to].name}`, body: 'Income will fall next season. The wage bill needs attention.' }); } else if (m.know[-4]) { spend('bonuses', m.know[-4]); } delete m.know[-4];
+  if (up) { const won = PROMOTION_BONUS[DIVS[to].tier]; earn('promotion', won); mail('League office', `Promotion bonus: ${money(won)}`, `The payment for reaching the ${DIVS[to].name} is in the club’s account. Broadcasting money rises to about ${money(TIERS[DIVS[to].tier].tv)} a week from next season.`, 'finance'); S.owner.promotions++; m.promoted = S.s; S.owner.rep = clamp(S.owner.rep + 7, 0, 100); for (const g of ['core', 'family', 'casual'] as const) m.sup.groups[g] = clamp(m.sup.groups[g] + 18, 0, 100); m.board.members.forEach((b) => { b.conf = clamp(b.conf + 14, 0, 100); }); c.fans = Math.round(c.fans * 1.12); news({ cat: 'league', mine: true, big: true, title: `${c.name} are promoted to the ${DIVS[to].name}`, body: `${c.mgr.name}’s side finished ${ord(pos)}. The celebrations went on well into the night.` }); decide({ kind: 'celebrate', data: { s: S.s }, title: 'Promotion! How will the club celebrate?', body: `${c.name} will play in the ${DIVS[to].name} next season. The league has paid a promotion bonus of ${money(won)}.`, from: 'Media manager', def: 'quiet', weeks: 3, choices: [{ id: 'parade', label: 'Open-top bus parade', note: 'A small cost, a lasting memory', tone: 'good' }, { id: 'bonus', label: 'Reward the players and staff', note: 'Bigger bonuses, loyal dressing room' }, { id: 'quiet', label: 'Keep the money in the bank' }] }); }
+  if (down) { S.owner.rep = clamp(S.owner.rep - 5, 0, 100); const par = parachuteFor(d.tier); if (par.length) { (m.para ??= []).push({ from: d.tier, s: S.s }); mail('League office', 'Parachute payments agreed', `To soften the fall, the league will pay ${par.map((x) => `${money(x)} a week`).join(', then ')}, one rate for each of the next ${par.length} seasons. Payments stop if you win promotion back.`, 'finance', 'high'); } for (const g of ['core', 'family', 'casual'] as const) m.sup.groups[g] = clamp(m.sup.groups[g] - 14, 0, 100); m.board.members.forEach((b) => { b.conf = clamp(b.conf - 11, 0, 100); }); news({ cat: 'league', mine: true, big: true, title: `${c.name} relegated to the ${DIVS[to].name}`, body: `Income will fall next season.${par.length ? ` Parachute payments of ${money(par[0])} a week will cover part of it.` : ''} The wage bill needs attention.` }); } else if (m.know[-4]) { spend('bonuses', m.know[-4]); } delete m.know[-4];
   if (to === undefined && d.id === 7 && pos >= d.size - 1) mail('League office', 'Reprieved from relegation', 'There is no lower division in this pyramid, so the club keeps its place.', 'competitions');
   const ts = Object.values(S.players).filter((p) => p.club && S.clubs[p.club]?.div === 0).sort((a, b) => b.st.g - a.st.g)[0]; if (ts) news({ cat: 'league', title: `${ts.name} wins the Premier League golden boot`, body: `${ts.st.g} goals in ${ts.st.ap} matches for ${clubName(ts.club)}.`, clubs: [ts.club], pid: ts.id });
 }
