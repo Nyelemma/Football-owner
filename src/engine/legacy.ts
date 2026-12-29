@@ -39,7 +39,7 @@ function convert(p: Raw, base: number, mid: number, tier: number, clubId: number
 export function importLegacy(raw: Raw, seed = Math.floor(num(raw.seed, 1))): GameState {
   if (!looksLegacy(raw)) throw new Error('This is not a career from the original game.');
   const season = clamp(Math.round(num(raw.season, 1)), 1, 200), di = divOf(raw), tier = DIVS[di].tier, startYear = Math.round(num(raw.seasonStartYear, 2024 + season));
-  startWorld(seed || 1, startYear - (season - 1)); S.s = season; for (const p of Object.values(S.players)) { p.exp += season - 1; p.here.since += season - 1; } for (const c of Object.values(S.clubs)) if (c.mgr) c.mgr.exp += season - 1;
+  startWorld(seed || 1, startYear - (season - 1), false); S.s = season; for (const p of Object.values(S.players)) { p.exp += season - 1; p.here.since += season - 1; } for (const c of Object.values(S.clubs)) if (c.mgr) c.mgr.exp += season - 1;
   const d = S.divs[di]; const t = TIERS[tier]; const table = arr(raw.table); const others = table.filter((x) => !x?.isPlayer); const meRow = table.find((x) => x?.isPlayer);
   const pool = d.rows.map((r) => S.clubs[r.id]); const mine = pool[0]; const ids: Record<string, number> = {}; if (meRow) ids[meRow.id] = mine.id;
   const squads = others.filter((o) => arr(o.squad).length >= 11); const mid = squads.length ? avg(squads.map((o) => top(o.squad))) : top(raw.squad) || 55; const base = t.ability + 0.8;

@@ -1,3 +1,4 @@
+import { keepRound } from './live';
 import type { Club, Cup, CupRound, CupTie, Division, Row } from './types';
 import { S, abs, chance, clamp, club, me, money, my, ord, rf, shuffle, tierOf } from './ctx';
 import { DIVS, FIRST_LEAGUE_WEEK, PLAYOFF_F, PLAYOFF_SF, TIERS } from './data';
@@ -41,12 +42,13 @@ function applyResult(d: Division, h: number, a: number, hg: number, ag: number):
 const pushForm = (c: Club, d: number) => { c.form.push(d > 0 ? 'W' : d < 0 ? 'L' : 'D'); if (c.form.length > 6) c.form.shift(); };
 export function playRound(d: Division, idx: number, midweek: boolean): void {
   if (idx < d.done || idx >= d.rounds.length) return;
+  const ours = d.id === S.clubs[S.me]?.div, pre = ours ? d.rows.map((r) => ({ id: r.id, pts: r.pts, gd: r.gf - r.ga, gf: r.gf })) : []; const res: [number, number, number, number][] = []; let rid = '';
   for (const [h, a] of d.rounds[idx]) {
-    const mine = h === S.me || a === S.me; const H = club(h), A = club(a); const derby = H.rival === a;
+    const mine = h === S.me || a === S.me; const H = club(h), A = club(a); const derby = H.rival === a || A.rival === h;
     const crowd = homeCrowd(H, A, { midweek, derby }); const r = play(h, a, { comp: d.name, att: crowd.att, cap: H.cap, atmos: crowd.atmos, full: mine, league: true, derby, homeBoost: crowd.boost });
-    applyResult(d, h, a, r.hg, r.ag); if (mine) { const inc = h === S.me ? matchIncome(crowd, 1) : 0; afterMyMatch(h, a, r, d.name, undefined, inc, derby, true); }
+    applyResult(d, h, a, r.hg, r.ag); if (ours) res.push([h, a, r.hg, r.ag]); if (mine) { rid = r.report?.id ?? ''; const inc = h === S.me ? matchIncome(crowd, 1) : 0; afterMyMatch(h, a, r, d.name, undefined, inc, derby, true); }
   }
-  d.done = idx + 1;
+  d.done = idx + 1; if (rid) keepRound(rid, { div: d.id, left: d.rounds.length - idx - 1, pre, res });
 }
 
 // ---------- cups ----------
@@ -73,7 +75,7 @@ export const CUPS: Record<string, { name: string; short: string; rounds: RoundDe
 };
 const EURO_ENTRY: Record<string, number> = { cc: 16_000_000, es: 4_500_000 };
 export function startCups(): void {
-  const euros = shuffle(Object.values(S.clubs).filter((c) => c.ab)); euros.forEach((c) => { c.ab = clamp(c.ab! + rf(-1.8, 1.8), 68, 90); }); const strong = [...euros].sort((a, b) => b.ab! - a.ab!);
+  const euros = shuffle(Object.values(S.clubs).filter((c) => c.ab)); euros.forEach((c) => { c.ab = clamp(c.ab! + rf(-1.8, 1.8) + ((c.big ?? c.ab!) - c.ab!) * 0.18, 68, 92); }); const strong = [...euros].sort((a, b) => b.ab! - a.ab!);
   const cc = [...S.euro.champions, ...strong.slice(0, 32 - S.euro.champions.length).map((c) => c.id)], rest = strong.slice(32 - S.euro.champions.length); const need = 32 - S.euro.shield.length;
   const es = [...S.euro.shield, ...rest.slice(0, need).map((c) => c.id)];
   // not enough spare European sides for a second full draw: weaker sides from the first list fill the gaps
@@ -98,7 +100,7 @@ export function playCups(w: number): void {
   }
 }
 function playTie(cup: Cup, R: CupRound, t: CupTie, prize: number, neutral: boolean, last: boolean, rep: number): void {
-  const H = club(t.h), A = club(t.a); const mine = t.h === S.me || t.a === S.me; const derby = H.rival === t.a; const crowd = homeCrowd(H, A, { midweek: true, cup: true, derby, neutral, final: last });
+  const H = club(t.h), A = club(t.a); const mine = t.h === S.me || t.a === S.me; const derby = H.rival === t.a || A.rival === t.h; const crowd = homeCrowd(H, A, { midweek: true, cup: true, derby, neutral, final: last });
   const r: Result = play(t.h, t.a, { comp: cup.name, round: R.name, neutral, ko: true, att: crowd.att, cap: crowd.cap, atmos: crowd.atmos, full: mine, derby, homeBoost: neutral ? 0 : crowd.boost });
   t.hg = r.hg; t.ag = r.ag; t.pens = r.pens; const hw = r.hg > r.ag || (r.hg === r.ag && r.pens![0] > r.pens![1]); t.w = hw ? t.h : t.a; const l = hw ? A : H, W = club(t.w); if (!W.ab) W.bal += t.w === S.me ? 0 : prize;
   const gap = W.ab || l.ab ? 0 : tierOf(W) - tierOf(l);

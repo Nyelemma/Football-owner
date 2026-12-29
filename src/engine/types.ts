@@ -8,6 +8,7 @@ export type Personality =
 export interface SeasonStat { ap: number; g: number; as: number; cs: number; yc: number; rc: number; rs: number }
 
 export interface Player {
+  bb?: { club: number; fee: number; until: number }; // a former club's option to buy him back
   id: number;
   name: string;
   nat: string;
@@ -79,6 +80,9 @@ export interface Club {
   honours: { s: number; t: string }[];
   hist: { s: number; div: number; pos: number }[];
   ab?: number; // foreign club: abstract strength, no squad
+  /** Long-run size, 0 to 98. Giants fall back on it, small clubs are held by it. Older careers get it at their next season. */
+  big?: number;
+  was?: string; // name before the career switched to real clubs
   country?: string;
 }
 
@@ -159,7 +163,11 @@ export interface News {
 
 export interface TransferLog { s: number; w: number; pid: number; name: string; pos: Pos; age: number; from: number; to: number; fee: number; loan?: boolean }
 
-export interface Bid { id: number; pid: number; club: number; fee: number; sellOn: number; max: number; until: number; loan?: boolean; status: 'open' }
+/** One yearly payment of a transfer fee that was split over several summers. */
+export interface Due { dir: 'in' | 'out'; pid: number; name: string; club: number; amt: number; at: number }
+export interface Ambition { kind: string; title: string; target: number; from: number; pts: number; s: number; end: number; done?: boolean; at?: number }
+export interface Rival { name: string; club: number; line: string; v: number; last: number }
+export interface Bid { id: number; pid: number; club: number; fee: number; sellOn: number; /** share of the fee paid over the next two summers */ later?: number; max: number; until: number; loan?: boolean; status: 'open' }
 
 export interface Legend { name: string; pos: string; ap: number; g: number; as: number; from: number; to: number; why: string; pid: number }
 export interface SquadSnap { pid: number; n: string; pos: Pos; age: number; ca: number; ap: number; g: number; as: number; r: number }
@@ -202,7 +210,7 @@ export interface Mine {
   youth: { recruit: number; scouting: number; science: number };
   sup: { happy: number; loyal: number; atm: number; afford: number; comm: number; groups: { core: number; family: number; casual: number } };
   programmes: string[];
-  board: { members: BoardMember[]; conf: number; stake: number; low: number; meetings: Meeting[]; plan: string; planS: number };
+  board: { members: BoardMember[]; conf: number; stake: number; low: number; /** weeks left in a recovery plan end at this date */ trial?: number; strikes?: number; stood?: number; meetings: Meeting[]; plan: string; planS: number };
   bids: Bid[]; short: number[]; know: Record<number, number>; scoutQ: { pid: number; left: number }[]; talks: Record<number, number>;
   budget: { transfer: number; wage: number; spent: number };
   identity: string;
@@ -218,15 +226,18 @@ export interface Mine {
   brief?: ScoutBrief; recs?: Recommendation[]; recsAt?: number; // chief scout
   para?: { from: number; s: number }[]; // relegations still being paid for
   promoted?: number; joined: number; streak: number;
+  dues?: Due[]; // transfer instalments still to come or to pay
 }
 
 export interface GameState {
+  tale?: { k: string; step: number; at: number; d: any }; told?: Record<string, number>; rivals?: Rival[];
   version: number; seed: number; r: number; uid: number;
   s: number; w: number; year0: number; // calendar year in which season 1 started
   phase: 'playing' | 'between';
   owner: {
     name: string; rep: number; wealth: number; style: Record<StyleKey, number>; ach: Record<string, string>; legacy: number;
     clubsRun: { name: string; from: number; to: number; best: string; exit: string }[]; trophies: number; promotions: number; invested: number;
+    amb?: Ambition; ambs?: Ambition[]; funds?: Record<string, { v: number; paid: number }>; things?: string[];
   };
   me: number;
   my: Mine;
@@ -240,8 +251,10 @@ export interface GameState {
   reports: MatchReport[]; myResults: MyResult[];
   winners: { s: number; comp: string; club: number; name: string }[];
   euro: { champions: number[]; shield: number[] };
-  settings: { report: boolean; autosave: boolean; autoRenew: boolean; autoFill: boolean; autoYouth?: boolean; autoYouthSpend?: boolean };
+  settings: { report: boolean; autosave: boolean; autoRenew: boolean; autoFill: boolean; autoYouth?: boolean; autoYouthSpend?: boolean; /** which matches are shown live: the big ones unless changed */ live?: 'all' | 'off' };
   scenario: string; started: string;
+  /** Real club names: 'yes', 'no' (asked and declined) or undefined in careers that were never asked. */
+  real?: 'yes' | 'no';
   legacyFrom?: number;
 }
 export interface MyResult { s: number; w: number; comp: string; opp: number; oppName: string; home: boolean; gf: number; ga: number; pens?: string; rep: string }

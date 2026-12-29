@@ -19,6 +19,10 @@ import { archiveSeason, checkRecords, legendCheck } from './history';
 import { checkAchievements, judgeObjectives, setObjectives } from './career';
 import { devSynergy, networkProspect, refreshTargets, seasonEmpire, synergy, tickEmpire } from './empire';
 import { blocking, decide, mail, news } from './news';
+import { tickTales } from './tales';
+import { expireOptions, tickDues } from './deals';
+import { tickWealth } from './wealth';
+import { askAmbition, ensureRivals, seasonRivals, tickAmbition } from './ambition';
 void EVENTS;
 
 const INJ = [['Knock', 1, 1], ['Hamstring strain', 2, 5], ['Ankle sprain', 2, 6], ['Groin strain', 2, 4], ['Calf strain', 2, 4], ['Knee ligament damage', 8, 20], ['Broken metatarsal', 7, 12], ['Shoulder injury', 3, 7], ['Cruciate ligament rupture', 26, 38]] as const;
@@ -44,9 +48,9 @@ export function advanceWeek(): WeekReport {
   if (w === 24 || w === 36) contractWarnings();
   if (S.settings.autoRenew && (w === 34 || w === 42)) { const n = delegateRenewals(); if (n) mail('Director of football', `${n} contract${n > 1 ? 's' : ''} renewed`, 'We kept the players we need, inside the wage budget.', 'squad'); }
   if (S.settings.autoFill && (w === 3 || (w > 4 && w < 44 && (firstTeam().filter((p) => !p.injW).length < 16 || !firstTeam().some((p) => p.pos === 'GK' && !p.injW))))) { const n = delegateFill(w === 3 ? 21 : Math.min(27, firstTeam().length + 2)); if (n.length) mail(me().mgr.name, 'I had to bring players in', `We did not have enough bodies, so I signed ${n.join(', ')} on one-year deals.`, 'squad', 'high'); }
-  callMeeting(w); crisisCheck(); randomEvent(); if ((w === 3 || w === 27) && chance(0.6)) networkProspect(); if (w % 6 === 0) refreshTargets();
+  callMeeting(w); crisisCheck(); randomEvent(); tickTales(); tickDues(); if (w === 1) { ensureRivals(); askAmbition(); } tickAmbition(); if ((w === 3 || w === 27) && chance(0.6)) networkProspect(); if (w % 6 === 0) refreshTargets();
   if (my().noMgr && w % 3 === 0) decide({ kind: 'nomanager', title: 'The club needs a manager', body: `${me().mgr.name} is in temporary charge. Results usually suffer the longer this goes on.`, from: 'Company secretary', def: 'wait', weeks: 5, pri: 'high', link: 'staff', choices: [{ id: 'go', label: 'See the candidates', tone: 'good' }, { id: 'wait', label: 'Keep the caretaker for now' }] });
-  drawCups(w + 1); checkRecords(); checkAchievements(); S.owner.wealth = Math.round(S.owner.wealth * 1.0007);
+  drawCups(w + 1); checkRecords(); checkAchievements(); tickWealth();
   const rep: WeekReport = { s: S.s, w, results: S.myResults.slice(nRes).map((r) => r.rep), net: me().bal - open, bal: me().bal };
   S.w++; if (S.w >= SEASON_WEEKS) { rollover(); rep.newSeason = true; } curWeek(); return rep;
 }
@@ -88,7 +92,7 @@ function worldMonth(w: number): void {
     else if (c.bal < -t.cash * 0.2 && chance(0.1)) news({ cat: 'finance', title: `Wages paid late at ${c.name}`, body: 'Players were told the money would arrive “within days”. Rival clubs are watching.', clubs: [c.id] });
     const d = S.divs[c.div], done = d.done; if (done > 10 && w < 42) { const pos = posOf(c); const exp = [...d.rows].sort((a, b) => S.clubs[b.id].rep - S.clubs[a.id].rep).findIndex((r) => r.id === c.id) + 1; const bad = pos - exp; const p = bad > d.rows.length * 0.42 ? 0.2 : bad > d.rows.length * 0.28 ? 0.07 : c.form.slice(-5).every((x) => x === 'L') && c.form.length >= 5 ? 0.25 : 0.002; if (chance(p)) { const old = c.mgr; c.mgr = makeManager(c.rep, tierOf(c)); news({ cat: 'manager', title: `${c.name} sack ${old.name}`, body: `They are ${ord(pos)} in the ${d.name}. ${c.mgr.name} takes over.`, clubs: [c.id], big: d.tier < 2 || c.div === me().div }); } }
   }
-  if (chance(0.42)) { const c = pick(Object.values(S.clubs).filter((x) => !x.ab && x.id !== S.me && !S.empire.clubs.some((o) => o.world === x.id))); const t = tierOf(c); const rich = chance(0.35 - t * 0.04); c.owner = rich ? 'billionaire' : pick(['consortium', 'businessman', 'fan']); c.bal += TIERS[t].cash * (rich ? rf(3, 8) : rf(0.5, 1.5)); c.debt = Math.round(c.debt * 0.3); c.rep = clamp(c.rep + (rich ? 3 : 0.5), 1, 98); if (rich) c.wageBudget *= 1.5; news({ cat: 'ownership', title: `${c.name} have new owners`, body: rich ? 'The buyers have promised heavy investment in the squad and the ground.' : c.owner === 'fan' ? 'Supporters have bought the club and will run it as a trust.' : 'The takeover was completed this morning after months of talks.', clubs: [c.id], big: rich }); }
+  if (chance(0.42)) { const c = pick(Object.values(S.clubs).filter((x) => !x.ab && x.id !== S.me && !S.empire.clubs.some((o) => o.world === x.id))); const t = tierOf(c); const rich = chance(0.35 - t * 0.04); c.owner = rich ? 'billionaire' : pick(['consortium', 'businessman', 'fan']); c.bal += TIERS[t].cash * (rich ? rf(3, 8) : rf(0.5, 1.5)); c.debt = Math.round(c.debt * 0.3); c.rep = clamp(c.rep + (rich ? 3 : 0.5), 1, 98); if (rich && c.big !== undefined) c.big = clamp(c.big + rf(8, 18), 1, 95); if (rich) c.wageBudget *= 1.5; news({ cat: 'ownership', title: `${c.name} have new owners`, body: rich ? 'The buyers have promised heavy investment in the squad and the ground.' : c.owner === 'fan' ? 'Supporters have bought the club and will run it as a trust.' : 'The takeover was completed this morning after months of talks.', clubs: [c.id], big: rich }); }
 }
 
 function awards(): void {
@@ -103,13 +107,16 @@ function awards(): void {
   const ts = Object.values(S.players).filter((p) => p.club && S.clubs[p.club]?.div === 0).sort((a, b) => b.st.g - a.st.g)[0]; if (ts) news({ cat: 'league', title: `${ts.name} wins the Premier League golden boot`, body: `${ts.st.g} goals in ${ts.st.ap} matches for ${clubName(ts.club)}.`, clubs: [ts.club], pid: ts.id });
 }
 
+/** Careers from before clubs had a long-run size: everyone starts from today's reputation and the four biggest become giants. */
+function stature(): void { const l = Object.values(S.clubs).filter((x) => !x.ab && x.id !== S.me); if (l.some((x) => x.big !== undefined)) return; for (const x of l) x.big = x.rep; [...l].sort((a, b) => b.rep - a.rep).slice(0, 4).forEach((x, i) => { x.big = clamp(x.rep + 12 - i * 2, 1, 95); }); }
+
 export function rollover(): void {
-  const m = my(), c = me(); S.w = SEASON_WEEKS - 1; const mv = computeMoves(); judgeObjectives(); archiveSeason(mv[c.id]); legendCheck();
+  const m = my(), c = me(); stature(); S.w = SEASON_WEEKS - 1; const mv = computeMoves(); judgeObjectives(); archiveSeason(mv[c.id]); legendCheck(); seasonRivals(mv);
   const pl = sortRows(S.divs[0].rows).map((r) => r.id); const faW = S.cups.find((x) => x.id === 'fa')?.winner; const ch = pl.slice(0, 4); const sh = pl.filter((x) => !ch.includes(x)).slice(0, 3); if (faW && !ch.includes(faW) && !sh.includes(faW)) sh[2] = faW; S.euro = { champions: ch, shield: sh };
-  for (const d of S.divs) sortRows(d.rows).forEach((r, i) => { const x = club(r.id); x.hist.push({ s: S.s, div: d.id, pos: i + 1 }); if (x.hist.length > 40) x.hist.shift(); const nt = TIERS[DIVS[mv[r.id] ?? d.id].tier]; const goal = nt.repBase + (d.rows.length / 2 - i) * 0.42; x.rep = +clamp(x.rep + (goal - x.rep) * (goal > x.rep ? 0.32 : 0.2), 1, 98).toFixed(1); if (r.id !== S.me) { x.fans = Math.round(clamp(x.fans + (nt.gate * 2.5 * Math.exp((x.rep - nt.repBase) * 0.045) - x.fans) * 0.2, 150, 400_000)); if (x.fans * 0.38 > x.cap) x.cap = Math.round((x.cap * 1.08) / 50) * 50; x.cap = Math.max(x.cap, Math.round(nt.minCap)); x.fac = clamp(x.fac + rf(-0.6, 0.8), 1, 20); } });
+  for (const d of S.divs) sortRows(d.rows).forEach((r, i) => { const x = club(r.id); x.hist.push({ s: S.s, div: d.id, pos: i + 1 }); if (x.hist.length > 40) x.hist.shift(); const nt = TIERS[DIVS[mv[r.id] ?? d.id].tier]; let goal = nt.repBase + (d.rows.length / 2 - i) * 0.42; if (x.big !== undefined) { goal = goal * 0.45 + x.big * 0.55; x.big = +clamp(x.big + (x.rep - x.big) * 0.025, 1, 98).toFixed(2); } x.rep = +clamp(x.rep + (goal - x.rep) * (goal > x.rep ? 0.32 : 0.2), 1, 98).toFixed(1); if (r.id !== S.me) { x.fans = Math.round(clamp(x.fans + (nt.gate * 2.5 * Math.exp((x.rep - nt.repBase) * 0.045) - x.fans) * 0.2, 150, 400_000)); if (x.fans * 0.38 > x.cap) x.cap = Math.round((x.cap * 1.08) / 50) * 50; x.cap = Math.max(x.cap, Math.round(nt.minCap)); x.fac = clamp(x.fac + rf(-0.6, 0.8), 1, 20); } });
   // sustainability review
   const f = ffpStatus(); if (f.breach) { m.ffp.pts += clamp(Math.round(3 + (f.used - 1) * 10), 3, 12); m.ffp.embargo = abs() + 30; mail('League office', 'Financial rules: charge proven', `Losses of ${money(f.loss)} are over the ${money(f.limit)} limit. The club starts next season with a points deduction and cannot sign players until January.`, 'finance', 'high'); news({ cat: 'finance', mine: true, big: true, title: `${c.name} punished for overspending`, body: `The league has imposed a ${m.ffp.pts}-point deduction and a transfer embargo.` }); } else if (f.used > 0.7) mail('League office', 'Financial rules: warning', `Losses are at ${Math.round(f.used * 100)}% of the permitted limit.`, 'finance', 'high'); if (f.wageBreach && myTier() >= 2 && !f.breach) { m.ffp.warn++; if (m.ffp.warn >= 2) { m.ffp.embargo = abs() + 14; m.ffp.warn = 0; mail('League office', 'Squad cost rules: embargo', `Wages have been over ${Math.round(f.wageLimit * 100)}% of income for two seasons. No signings until the autumn.`, 'finance', 'high'); } else mail('League office', 'Squad cost rules: warning', `Wages are ${Math.round(f.wages * 100)}% of income. The limit is ${Math.round(f.wageLimit * 100)}%. A second breach brings an embargo.`, 'finance', 'high'); } else m.ffp.warn = 0;
-  m.fin.seasons.push(m.fin.cur); const seasonsPlayed = m.archive.length; void seasonsPlayed;
+  m.fin.seasons.push(m.fin.cur); tickAmbition(true); expireOptions(); const seasonsPlayed = m.archive.length; void seasonsPlayed;
   S.s++; S.w = 0; m.fin.cur = blankSeason(S.s, c.bal);
   endLoans();
   for (const p of Object.values(S.players)) { if (p.club === S.me && !p.youth && p.st.ap) { (p.hist ??= []).push({ s: S.s - 1, club: c.name, ap: p.st.ap, g: p.st.g, as: p.st.as, r: +(p.st.rs / p.st.ap).toFixed(2) }); if (p.hist.length > 16) p.hist.shift(); } p.age++; p.st = blankStat(); p.fit = 100; p.frm = 6.6; delete p.sus; p.bench = 0; if (p.club && p.club !== S.me) { p.mor = clamp(p.mor + (66 - p.mor) * 0.5, 0, 100); p.req = undefined; } }

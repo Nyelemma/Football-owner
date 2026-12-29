@@ -15,16 +15,16 @@ import { mail, news } from './news';
 
 export const SAVE_VERSION = 21;
 export interface NewClub { name: string; short: string; nick: string; ground: string; badge: BadgeSpec; home: KitSpec; away: KitSpec; region: 'N' | 'S' }
-export interface NewCareer { owner: string; style: StyleKey; scenario: string; club: NewClub; seed?: number; year?: number }
+export interface NewCareer { owner: string; style: StyleKey; scenario: string; club: NewClub; seed?: number; year?: number; /** real clubs around yours (the default) or an invented country */ real?: boolean }
 
 export function blankState(seed: number, year: number): GameState {
   return { version: SAVE_VERSION, seed, r: seed | 0, uid: 1, s: 1, w: 0, year0: year, phase: 'playing', owner: { name: 'Chairman', rep: 10, wealth: 300_000, style: { community: 0, prudent: 0, investor: 0, youth: 0, empire: 0 }, ach: {}, legacy: 0, clubsRun: [], trophies: 0, promotions: 0, invested: 0 }, me: 0, my: null as unknown as Mine, clubs: {}, players: {}, divs: [], cups: [], empire: { clubs: [], targets: [] }, decisions: [], inbox: [], news: [], market: [], reports: [], myResults: [], winners: [], euro: { champions: [], shield: [] }, settings: { report: true, autosave: true, autoRenew: false, autoFill: true }, scenario: 'nonleague', started: new Date().toISOString() };
 }
-export function startWorld(seed: number, year: number): void { setState(blankState(seed, year)); makeWorld(); const pl = S.divs[0].rows.map((r) => S.clubs[r.id]).sort((a, b) => b.rep - a.rep).map((c) => c.id); S.euro = { champions: pl.slice(0, 4), shield: pl.slice(4, 7) }; }
+export function startWorld(seed: number, year: number, real = true): void { setState(blankState(seed, year)); makeWorld(real); const pl = S.divs[0].rows.map((r) => S.clubs[r.id]).sort((a, b) => b.rep - a.rep).map((c) => c.id); S.euro = { champions: pl.slice(0, 4), shield: pl.slice(4, 7) }; }
 
 /** Turn any club in the pyramid into the one you run, building the detail that AI clubs do not carry. */
 export function adoptClub(id: number, o: { cap?: number; cash?: number; debt?: number; happy?: number } = {}): void {
-  const c = club(id), t = TIERS[tierOf(c)]; S.me = id; c.owner = 'you'; if (o.cash !== undefined) c.bal = o.cash; const debt = o.debt ?? c.debt; const season = Math.round(t.price * 17);
+  const c = club(id), t = TIERS[tierOf(c)]; S.me = id; c.owner = 'you'; delete c.big; if (o.cash !== undefined) c.bal = o.cash; const debt = o.debt ?? c.debt; const season = Math.round(t.price * 17);
   S.my = {
     tickets: { match: t.price, season, hosp: Math.round(t.price * 3.6) }, st: { sold: 0, price: season }, attSeason: [], lastAtt: 0, loans: [], fin: { weeks: [], seasons: [], cur: blankSeason(S.s, c.bal) }, stadium: newStadium(c.ground, o.cap ?? c.cap, c.founded + ri(0, 14)),
     sponsors: [], offers: [], brandsUsed: [], merch: Object.keys(MERCH).map((k) => ({ id: k, price: MERCH[k].ref, quality: 1, sold: 0, sold52: 0, rev52: 0 })), comm: {}, commProj: [], staff: [], cands: [], mgrCands: [], candsAt: -99, youth: { recruit: tierOf(c) < 4 ? 2 : 1, scouting: tierOf(c) < 3 ? 2 : 0, science: tierOf(c) < 3 ? 1 : 0 },
@@ -39,13 +39,13 @@ export function adoptClub(id: number, o: { cap?: number; cash?: number; debt?: n
   refreshCandidates(); setObjectives(); refreshTargets(); S.phase = 'playing';
 }
 export function newCareer(n: NewCareer): void {
-  const seed = n.seed ?? Math.floor(Math.random() * 2 ** 31); const now = new Date(); startWorld(seed, n.year ?? (now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1)); const sc = SCENARIOS[n.scenario]; S.scenario = n.scenario; S.owner.name = n.owner.trim() || 'The Chairman'; S.owner.wealth = sc.wealth; S.owner.style[n.style] = 14; S.owner.rep = 8 + (n.scenario === 'fallen' ? 8 : 0);
+  const seed = n.seed ?? Math.floor(Math.random() * 2 ** 31); const now = new Date(); startWorld(seed, n.year ?? (now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1), n.real ?? true); const sc = SCENARIOS[n.scenario]; S.scenario = n.scenario; S.owner.name = n.owner.trim() || 'The Chairman'; S.owner.wealth = sc.wealth; S.owner.style[n.style] = 14; S.owner.rep = 8 + (n.scenario === 'fallen' ? 8 : 0);
   let div = sc.div; if (div >= 5) { const base = DIVS[div].tier === 5 ? 5 : 7; div = base + (n.club.region === 'S' ? 1 : 0); } const weakest = S.divs[div].rows.map((r) => S.clubs[r.id]).sort((a, b) => a.rep - b.rep)[2]; createClub(weakest, n.club, sc.ability, sc.fans, sc.rep);
   startLeagues(); S.me = weakest.id; adoptClub(weakest.id, { cap: sc.cap, cash: sc.cash, debt: sc.debt, happy: n.scenario === 'phoenix' ? 78 : n.scenario === 'fallen' ? 44 : 60 }); if (n.scenario === 'fallen') { my().stadium.cond = 46; my().stadium.built = 1923; me().founded = 1886; me().honours = []; } if (n.scenario === 'phoenix') { my().sup.loyal = 84; me().founded = S.year0 - 1; } if (n.scenario === 'investor') { my().stadium.mods.training = 2; my().budget.transfer = 400_000; } if (n.style === 'community') my().identity = 'community'; if (n.style === 'youth') my().identity = 'youth'; if (n.style === 'investor') my().identity = 'spender';
   startCups(); drawCups(5); welcome();
 }
 export function createClub(c: Club, n: NewClub, ability: number, fans: number, rep: number): void {
-  const t = TIERS[tierOf(c)]; for (const id of c.squad) delete S.players[id]; c.squad = []; Object.assign(c, { name: n.name.trim(), short: (n.short || shortName(n.name)).toUpperCase().slice(0, 4), nick: n.nick, ground: n.ground, badge: n.badge, home: n.home, away: n.away, region: n.region, fans, rep, debt: 0, founded: S.year0 - ri(40, 130), honours: [], hist: [], form: [] }); fillSquad(c, t.ability + ability - 0.5, tierOf(c), 20); c.mgr = makeManager(rep, tierOf(c));
+  const t = TIERS[tierOf(c)]; for (const id of c.squad) delete S.players[id]; c.squad = []; Object.assign(c, { name: n.name.trim(), short: (n.short || shortName(n.name)).toUpperCase().slice(0, 4), nick: n.nick, ground: n.ground, badge: n.badge, home: n.home, away: n.away, region: n.region, fans, rep, debt: 0, founded: S.year0 - ri(40, 130), honours: [], hist: [], form: [], big: undefined }); fillSquad(c, t.ability + ability - 0.5, tierOf(c), 20); c.mgr = makeManager(rep, tierOf(c));
 }
 export function welcome(): void {
   const c = me(); news({ cat: 'ownership', mine: true, big: true, title: `${S.owner.name} takes charge of ${c.name}`, body: `The new owner met supporters at ${c.ground} and promised to “build something that lasts”.` });

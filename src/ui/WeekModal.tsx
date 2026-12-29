@@ -2,10 +2,14 @@ import { useState } from 'react';
 import { S, abs, clubName, fmtDate, me, money } from '../engine/ctx';
 import type { MatchReport } from '../engine/types';
 import { Badge } from './art';
+import { LiveMatch } from './LiveMatch';
 import { bump, go, play, ui, type WeekView } from './store';
 import { Cash, Modal, NewsItem, PlayerLink } from './parts';
 
 export function WeekModal({ w }: { w: WeekView }) {
+  const on = ui.live.map((id) => w.reports.find((r) => r.id === id)).find(Boolean); return on ? <LiveMatch key={on.id} r={on} onDone={() => { ui.live = ui.live.filter((x) => x !== on.id); bump(); }} /> : <Summary w={w} />;
+}
+function Summary({ w }: { w: WeekView }) {
   const close = () => { ui.week = null; bump(); }; const nav = (p: string) => { close(); go(p); }; const news = S.news.filter((n) => n.s * 52 + n.w >= w.from && n.s * 52 + n.w <= abs() && (n.mine || n.big) && n.cat !== 'result').slice(0, 5); const [i, set] = useState(w.reports.length - 1); const r = w.reports[Math.max(0, i)];
   return <Modal wide title={r ? r.comp + (r.round ? `, ${r.round}` : '') : w.weeks > 1 ? `${w.weeks} weeks played` : 'The week in brief'} sub={r ? `${fmtDate(r.s, r.w)}. Attendance ${r.att.toLocaleString('en-GB')}` : `No match. It is now ${fmtDate(S.s, S.w)}`} onClose={close} foot={<><button className="btn" onClick={() => nav('inbox')}>Inbox{S.decisions.length ? ` (${S.decisions.length} to decide)` : ''}</button><button className="btn pri" data-first onClick={() => { close(); }}>Continue</button><button className="btn" disabled={ui.busy} onClick={() => { close(); void play('week'); }}>Next week</button></>}>
     <div className="stack lg">{w.reports.length > 1 && <div className="tabs" role="tablist">{w.reports.map((x, k) => <button key={x.id} role="tab" aria-selected={k === i} onClick={() => set(k)}>{clubName(x.h === S.me ? x.a : x.h)} {x.h === S.me ? `${x.hg}–${x.ag}` : `${x.ag}–${x.hg}`}</button>)}</div>}{r && <Report r={r} />}

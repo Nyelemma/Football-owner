@@ -266,19 +266,19 @@ export const STYLE_INFO: Record<StyleKey, { name: string; desc: string; perks: s
 };
 export const STYLE_STEPS = [20, 45, 75];
 
-export const COUNTRIES: Record<string, { leagues: string[]; scale: number; names: string[]; fans: number }> = {
-  Spain: { leagues: ['Primera', 'Segunda', 'Tercera'], scale: 0.7, fans: 1, names: ['Real Almaraz', 'CD Montoro', 'Atlético Lucena', 'UD Cardeña', 'Sporting Ribera'] },
-  Italy: { leagues: ['Prima Divisione', 'Seconda Divisione', 'Terza Divisione'], scale: 0.65, fans: 1, names: ['US Valmarina', 'Calcio Pontelungo', 'AC Rivarossa', 'Virtus Sant’Elmo'] },
-  Germany: { leagues: ['Oberhaus', 'Zweite', 'Dritte'], scale: 0.7, fans: 1.3, names: ['SV Falkenau', 'Eintracht Rheinfeld', 'VfB Lindental', 'TSV Greifen'] },
-  France: { leagues: ['Division Une', 'Division Deux', 'National'], scale: 0.5, fans: 0.8, names: ['Olympique Vernay', 'Stade Corbières', 'AS Montclair', 'FC Rochebrune'] },
-  Portugal: { leagues: ['Primeira', 'Segunda'], scale: 0.28, fans: 0.7, names: ['CF Montemor', 'Académico Ovar', 'SC Tavira'] },
-  Netherlands: { leagues: ['Eerste Klasse', 'Tweede Klasse'], scale: 0.28, fans: 0.7, names: ['FC Zuiderpolder', 'SC Veenendijk', 'VV Oranjestad'] },
-  Belgium: { leagues: ['Pro Division', 'Challenger Division'], scale: 0.24, fans: 0.6, names: ['KV Oosthaven', 'RC Mosane', 'Union Brabant'] },
-  Denmark: { leagues: ['Superliga', 'First Division'], scale: 0.15, fans: 0.4, names: ['FC Limfjord', 'BK Strandby', 'IF Kronborg'] },
-  'United States': { leagues: ['Continental League'], scale: 0.55, fans: 0.9, names: ['Tacoma Sound FC', 'Savannah Tide SC', 'Boise Peaks FC'] },
-  Japan: { leagues: ['Division One', 'Division Two'], scale: 0.25, fans: 0.6, names: ['Kisaragi FC', 'Setouchi Blaze', 'Hakuba Verde'] },
-  Brazil: { leagues: ['Série Ouro', 'Série Prata'], scale: 0.25, fans: 1.2, names: ['EC Araguari', 'Atlético Paracatu', 'Ipiranga FC'] },
-  Australia: { leagues: ['National Division'], scale: 0.12, fans: 0.4, names: ['Fremantle Harbour', 'Newcastle Rovers SC', 'Geelong City SC'] },
+export const COUNTRIES: Record<string, { leagues: string[]; scale: number; names: string[]; real: string[]; fans: number }> = {
+  Spain: { leagues: ['Primera', 'Segunda', 'Tercera'], scale: 0.7, fans: 1, names: ['Real Almaraz', 'CD Montoro', 'Atlético Lucena', 'UD Cardeña', 'Sporting Ribera'], real: ['Málaga', 'Zaragoza', 'Cádiz', 'Tenerife', 'Albacete'] },
+  Italy: { leagues: ['Prima Divisione', 'Seconda Divisione', 'Terza Divisione'], scale: 0.65, fans: 1, names: ['US Valmarina', 'Calcio Pontelungo', 'AC Rivarossa', 'Virtus Sant’Elmo'], real: ['Palermo', 'Bari', 'Sampdoria', 'Venezia'] },
+  Germany: { leagues: ['Oberhaus', 'Zweite', 'Dritte'], scale: 0.7, fans: 1.3, names: ['SV Falkenau', 'Eintracht Rheinfeld', 'VfB Lindental', 'TSV Greifen'], real: ['Hannover', 'Nürnberg', 'Bochum', 'Kaiserslautern'] },
+  France: { leagues: ['Division Une', 'Division Deux', 'National'], scale: 0.5, fans: 0.8, names: ['Olympique Vernay', 'Stade Corbières', 'AS Montclair', 'FC Rochebrune'], real: ['Saint-Étienne', 'Caen', 'Guingamp', 'Metz'] },
+  Portugal: { leagues: ['Primeira', 'Segunda'], scale: 0.28, fans: 0.7, names: ['CF Montemor', 'Académico Ovar', 'SC Tavira'], real: ['Boavista', 'Marítimo', 'Estoril'] },
+  Netherlands: { leagues: ['Eerste Klasse', 'Tweede Klasse'], scale: 0.28, fans: 0.7, names: ['FC Zuiderpolder', 'SC Veenendijk', 'VV Oranjestad'], real: ['Breda', 'Groningen', 'Waalwijk'] },
+  Belgium: { leagues: ['Pro Division', 'Challenger Division'], scale: 0.24, fans: 0.6, names: ['KV Oosthaven', 'RC Mosane', 'Union Brabant'], real: ['Mechelen', 'Charleroi', 'Leuven'] },
+  Denmark: { leagues: ['Superliga', 'First Division'], scale: 0.15, fans: 0.4, names: ['FC Limfjord', 'BK Strandby', 'IF Kronborg'], real: ['Aalborg', 'Odense', 'Esbjerg'] },
+  'United States': { leagues: ['Continental League'], scale: 0.55, fans: 0.9, names: ['Tacoma Sound FC', 'Savannah Tide SC', 'Boise Peaks FC'], real: ['San Diego', 'Charlotte', 'Tampa Bay'] },
+  Japan: { leagues: ['Division One', 'Division Two'], scale: 0.25, fans: 0.6, names: ['Kisaragi FC', 'Setouchi Blaze', 'Hakuba Verde'], real: ['Nagoya', 'Kobe', 'Sapporo'] },
+  Brazil: { leagues: ['Série Ouro', 'Série Prata'], scale: 0.25, fans: 1.2, names: ['EC Araguari', 'Atlético Paracatu', 'Ipiranga FC'], real: ['Santos', 'Recife', 'Curitiba'] },
+  Australia: { leagues: ['National Division'], scale: 0.12, fans: 0.4, names: ['Fremantle Harbour', 'Newcastle Rovers SC', 'Geelong City SC'], real: ['Perth', 'Brisbane', 'Adelaide'] },
 };
 export const EURO_CLUBS = ['Real Castilla Norte', 'Atlético Bastida', 'FC Montjuïc Blau', 'Sevilla del Río', 'AC Lombarda', 'Inter Ticino', 'Torino Vecchia', 'Napoli Vesuvio', 'Roma Tiberina', 'Bayern Isar', 'Borussia Ruhr', 'RB Sachsen', 'Eintracht Taunus', 'Paris Rive Gauche', 'Olympique Phocéen', 'Lyon Confluence', 'Porto Douro', 'Benfica do Tejo', 'Lisboa Leões', 'Ajax Amstel', 'PSV Dommel', 'Feyenoord Maas', 'Brugge Zwin', 'Anderlecht Senne', 'Celtic Clyde', 'Rangers Govan', 'København Øresund', 'Red Bull Mozart', 'Dinamo Sava', 'Galata Bosporus', 'Fener Marmara', 'Shakhtar Kalmius', 'Olympiakos Attica', 'Basel Rhein', 'Slavia Vltava', 'Bodø Aurora', 'Malmö Sund', 'Crvena Dunav', 'Ferencvár Buda', 'Sparta Letná', 'Villarreal Sur', 'Bilbao Nervión', 'Atalanta Orobica', 'Lazio Aquila', 'Leverkusen Werk', 'Monaco Riviera', 'Lille Flandres', 'Braga Minho', 'AZ Noord', 'Gent Leie', 'Betis Guadalquivir', 'Fiorentina Arno', 'Stuttgart Neckar', 'Rennes Vilaine', 'Twente Regge', 'Genk Limburg', 'Rosenborg Nidaros', 'Young Boys Aare', 'Legia Wisła'];
 

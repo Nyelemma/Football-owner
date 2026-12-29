@@ -5,10 +5,12 @@ import { outcomeText, posOf, sortRows } from './competitions';
 import { totalDebt, psrResult } from './finance';
 import { news } from './news';
 import { CUPS } from './competitions';
+import { form } from './ambition';
 
 /** Records are checked after every match week. */
 export function checkRecords(): void {
   const m = my(), r = m.records; for (const x of S.myResults) if (x.s === S.s && x.w === S.w) { const d = x.gf - x.ga; const rp = S.reports.find((q) => q.id === x.rep); const t = `${x.gf}–${x.ga} ${x.home ? 'v' : 'at'} ${x.oppName}`; if (d > 0 && d > (r.bigWin?.val ?? 0)) r.bigWin = { val: d, txt: t, s: S.s }; if (d < 0 && -d > (r.worst?.val ?? 0)) r.worst = { val: -d, txt: t, s: S.s }; if (x.home && rp && rp.att > (r.att?.val ?? 0)) r.att = { val: rp.att, txt: `v ${x.oppName}, ${x.comp}`, s: S.s }; }
+  const run = form(); if (run.unbeaten > (r.unbeaten?.val ?? 1)) r.unbeaten = { val: run.unbeaten, txt: 'Matches without defeat', s: S.s }; if (run.wins > (r.wins?.val ?? 1)) r.wins = { val: run.wins, txt: 'Wins in a row', s: S.s };
   if (me().bal > (r.cash?.val ?? 0)) r.cash = { val: Math.round(me().bal), txt: `Highest bank balance`, s: S.s };
 }
 export const honourScore = (p: { ap: number; g: number; as: number }, pos: string) => p.ap + p.g * (pos === 'ST' ? 1.2 : 1.7) + p.as * 0.9;

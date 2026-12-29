@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Chairman: Football Club Owner Simulator",
+  "short_name": "Chairman",
+  "description": "Buy a football club, build its ground, back its manager and take it up the pyramid.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
