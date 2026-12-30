@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { S, me, my, start, week, sum } from './helpers';
+import { S, me, my, season, start, week, sum } from './helpers';
 import { sensible } from './bot';
 import { integrity } from './integrity';
 import { startWorld } from '../src/engine/newgame';
@@ -8,8 +8,8 @@ import { useRealNames } from '../src/engine/clubs';
 import { REAL } from '../src/engine/realclubs';
 import { elsewhere, kicks, occasion, roundOf, story, tableAt } from '../src/engine/live';
 import { sortRows } from '../src/engine/competitions';
-import { answerBid, bid, buyBackFee, clubPrice, completeSigning, demands, firstTeam, interest, makeBid } from '../src/engine/transfers';
-import { buyBacks, owed, saleK } from '../src/engine/deals';
+import { answerBid, bid, clubPrice, completeSigning, demands, firstTeam, interest, makeBid } from '../src/engine/transfers';
+import { buyBacks, owed, saleK, tickDues } from '../src/engine/deals';
 import { totIn, totOut, valuation } from '../src/engine/finance';
 import { TALES, talePick, tickTales } from '../src/engine/tales';
 import { EVENTS, resolve } from '../src/engine/events';
@@ -32,13 +32,12 @@ it('replays a match to exactly the result and table that were recorded', () => {
     const L = roundOf(r); if (!L) continue; seen++; expect(elsewhere(r).length).toBe(sum(L.res.filter(([h, a]) => h !== r.h || a !== r.a).map(([, , x, y]) => x + y))); const end = tableAt(r, 200); const pts = Object.fromEntries(L.pre.map((x) => [x.id, x.pts])); for (const x of end) expect(x.pts - pts[x.id]).toBeLessThanOrEqual(3); if (S.reports.filter((q) => roundOf(q)).at(0)?.id === r.id && S.w > 0 && S.divs[me().div].rounds.length - L.left === S.divs[me().div].done) expect(end.map((x) => x.pts)).toEqual(sortRows(S.divs[me().div].rows).map((x) => x.pts)); } }
   expect(seen).toBeGreaterThan(25); expect(why.size).toBeGreaterThan(0); const plain = S.reports.find((r) => roundOf(r) && !occasion(r)); if (plain) { me().rival = plain.h === S.me ? plain.a : plain.h; expect(occasion(plain)).toBe('Derby day'); }
 });
-it('spreads a fee over three summers and keeps the ledger straight', () => {
-  start('nonleague', 4); rich(); const p = Object.values(S.players).filter((x) => x.club && x.club !== S.me && !x.youth && !x.loan && interest(x).ok && squadOf(x.club).length > 18).sort((a, b) => clubPrice(b) - clubPrice(a))[0]; const fee = Math.round(clubPrice(p) * 1.15); expect(bid(p, fee, 0, true).ok).toBe(true); const b0 = me().bal; expect(completeSigning(p, fee, 0, demands(p), true)).toBeNull(); expect(b0 - me().bal).toBeLessThan(fee); expect(owed('out')).toBeGreaterThan(fee * 0.55); expect(ledger()).toBeLessThan(3);
-  const s = S.s; let paid = 0; while (S.s < s + 2 || S.w < 4) { me().bal = Math.max(me().bal, 1e6); const o = owed('out'); week(sensible); paid += Math.max(0, o - owed('out')); if (S.phase !== 'playing') break; } expect(owed('out')).toBe(0); expect(paid).toBeGreaterThan(fee * 0.55); expect(S.inbox.some((m) => m.title.startsWith('Transfer instalments paid'))).toBe(true);
-}, 60_000);
-it('sells with a sell-on share, instalments and a buy-back, then buys him back', () => {
-  start('investor', 4); rich(); const p = firstTeam().sort((a, b) => a.age - b.age)[0]; let b = null, g = 0; while (!b && g++ < 40) b = makeBid(p); expect(b).toBeTruthy(); b!.later = 0.5; b!.max = 1e9; const fee = 200_000, bal = me().bal; const r = answerBid(b!.id, 'counter', fee, { sellOn: 20, bb: true }); expect(r.ok).toBe(true); expect(r.msg).toContain(money(buyBackFee(fee))); expect(me().bal - bal).toBe(fee / 2); expect(owed('in')).toBe(fee / 2); expect(p.sellOn).toEqual({ club: S.me, pct: 20 }); expect(ledger()).toBeLessThan(3); expect(buyBacks()).toEqual([p]);
-  expect(completeSigning(p, p.bb!.fee, 0, demands(p))).toBeNull(); expect(p.club).toBe(S.me); expect(p.bb).toBeUndefined(); expect(ledger()).toBeLessThan(3); integrity(); p.ca = 90; expect(saleK(p)).toBeLessThan(0.7);
+it('buys and sells for one fee, paid at once', () => {
+  start('investor', 4); rich(); const p = firstTeam().sort((a, b) => a.age - b.age)[0]; let n = 0; for (let i = 0; i < 80; i++) { const x = makeBid(p); if (!x) continue; n++; expect(x.sellOn).toBe(0); expect(x.later).toBeUndefined(); } expect(n).toBeGreaterThan(20); const b = my().bids[0]; b.max = 1e9; const bal = me().bal; const r = answerBid(b.id, 'counter', 200_000); expect(r.ok).toBe(true); expect(r.msg).toMatch(/for £200k\.$/); expect(me().bal - bal).toBe(200_000); expect(p.sellOn).toBeUndefined(); expect(p.bb).toBeUndefined(); expect(owed('in')).toBe(0); expect(ledger()).toBeLessThan(3); integrity();
+  const q = Object.values(S.players).filter((x) => x.club && x.club !== S.me && !x.youth && !x.loan && interest(x).ok && squadOf(x.club).length > 18)[0]; const fee = Math.round(clubPrice(q) * 1.1); expect(bid(q, fee, 0).ok).toBe(true); expect(completeSigning(q, fee, 0, demands(q))).toBeNull(); expect(owed('out')).toBe(0); expect(ledger()).toBeLessThan(3); p.ca = 90; expect(saleK(p)).toBeLessThan(0.7);
+});
+it('still honours instalments and buy-backs agreed before they were removed', () => {
+  start('investor', 4); rich(); const p = firstTeam()[0]; const b = makeBid(p)!; expect(b).toBeTruthy(); b.later = 0.5; const fee = b.fee, bal = me().bal; expect(answerBid(b.id, 'accept').ok).toBe(true); expect(me().bal - bal).toBe(fee); p.bb = { club: S.me, fee: 300_000, until: S.s + 2 }; expect(buyBacks()).toEqual([p]); const at = abs(); my().dues = [{ dir: 'in', pid: p.id, name: p.name, club: p.club, amt: 50_000, at }, { dir: 'out', pid: p.id, name: p.name, club: p.club, amt: 20_000, at }]; const b1 = me().bal; tickDues(); expect(me().bal - b1).toBe(30_000); expect(owed('in') + owed('out')).toBe(0); expect(ledger()).toBeLessThan(3); expect(completeSigning(p, p.bb.fee, 0, demands(p))).toBeNull(); expect(p.bb).toBeUndefined(); expect(ledger()).toBeLessThan(3); integrity();
 });
 it('lets a failing owner be warned, tried and removed, and a rescued one stay', () => {
   const run = (lift: boolean) => { start('investor', 6); my().board.stake = 40; const seen: string[] = []; for (let i = 0; i < 60 && S.phase === 'playing'; i++) { const low = !my().board.trial || !lift; my().board.members.forEach((m) => { m.conf = low ? LOW - 12 : 80; }); if (S.w === 0 && i) break; week(); for (const d of S.decisions) if (!seen.includes(d.kind)) seen.push(d.kind); } return seen; };
@@ -54,4 +53,15 @@ it('offers no event with broken text or a dead choice', () => {
 it('sets, tracks and rewards ambitions, ranks rival owners and invests personal money', () => {
   start('nonleague', 8); week(); week(); expect(S.decisions.some((d) => d.kind === 'ambition')).toBe(true); expect(S.rivals!.length).toBe(5); expect(rivalTable().filter((x) => x.me).length).toBe(1); const o = ambitionOptions(); expect(o.length).toBeGreaterThan(2); expect(o.every((x) => !ambitionNow({ ...x, s: S.s }).ok)).toBe(true); expect(setAmbition('value')).toBeNull(); const rep = S.owner.rep; S.owner.amb!.target = valuation() * 0.1; week(); expect(S.owner.amb).toBeUndefined(); expect(S.owner.ambs![0].done).toBe(true); expect(S.owner.rep).toBeGreaterThan(rep); void chase();
   const w = S.owner.wealth; expect(putIn('shares', w + 1)).toBeTruthy(); expect(putIn('shares', 100_000)).toBeNull(); expect(S.owner.wealth).toBe(w - 100_000); for (let i = 0; i < 200; i++) tickWealth(); expect(held('shares')).toBeGreaterThan(0); const v = held('shares'); expect(takeOut('shares', v)).toBeNull(); expect(held('shares')).toBe(0); expect(S.owner.wealth).toBe(w - 100_000 + Math.round(v * 0.995)); expect(buyThing('gallery')).toMatch(/costs/); expect(buyThing('car')).toBeNull(); expect(buyThing('car')).toMatch(/already/); expect(netWorth()).toBe(S.owner.wealth);
+});
+
+it('describes a bought club as it is and leaves the old club behind', async () => {
+  const { leaveClub, takeOver, introText } = await import('../src/engine/newgame'); const { DIVS } = await import('../src/engine/data'); const { tickAmbition, rivalTable, ensureRivals } = await import('../src/engine/ambition'); const { tickTales } = await import('../src/engine/tales');
+  start('nonleague', 5); expect(introText()).toContain('non-league'); season(); const amb = { kind: 'tier', title: 'Reach the Championship', target: 1, from: 5, pts: 100, s: 1, end: 5 };
+  S.owner.amb = { ...amb }; S.tale = { k: 'kid', step: 0, at: 0, d: {} }; ensureRivals(); leaveClub(1e6, 'Sold'); expect(S.tale).toBeUndefined(); expect(S.owner.amb).toBeUndefined();
+  S.owner.wealth = 5e8; const c = S.clubs[S.divs[DIVS.findIndex((d) => d.name === 'EFL Championship')].rows[3].id]; S.rivals![0].club = c.id; expect(takeOver(c.id, 1e6)).toBeNull(); expect(S.me).toBe(c.id);
+  const t = introText(); expect(t).toContain('EFL Championship, level 2'); expect(t).toContain('last season'); expect(t).not.toMatch(/non-league|undefined|NaN/); expect(rivalTable().filter((r) => r.id === c.id)).toHaveLength(1);
+  // careers that changed club before this fix are put right on the next week
+  const pts = (S.owner.ambs ?? []).length; S.owner.amb = { ...amb }; S.told = { ...S.told, kid: 1 }; S.tale = { k: 'kid', step: 0, at: 0, d: {} }; tickAmbition(); tickTales(); expect(S.owner.amb).toBeUndefined(); expect((S.owner.ambs ?? []).length).toBe(pts); expect((S.tale as any)?.k).not.toBe('kid');
+  season(); expect(S.s).toBe(3);
 });

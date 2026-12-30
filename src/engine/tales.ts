@@ -147,6 +147,7 @@ export const TALES: Record<string, Story> = {
 };
 const show = () => { const t = S.tale!; const x = TALES[t.k]?.steps[t.step]?.(t.d); if (!x) { delete S.tale; return; } decide({ kind: 'tale', data: { k: t.k, step: t.step }, ...x }); };
 export function tickTales(): void {
+  if (S.tale && (S.told?.[S.tale.k] ?? S.s) < my().joined) { delete S.tale; S.decisions = S.decisions.filter((d) => d.kind !== 'tale'); }
   if (S.tale) { if (S.decisions.some((d) => d.kind === 'tale')) return; if (abs() >= S.tale.at) show(); return; }
   if (S.w < 5 || S.w > 44 || S.decisions.length >= 4 || !chance(0.055)) return; const told = (S.told ??= {}); const l = Object.entries(TALES).filter(([k, s]) => (told[k] ?? -9) <= S.s - 5 && s.ok()); if (!l.length) return; const [k, s] = pick(l); told[k] = S.s; S.tale = { k, step: 0, at: abs(), d: s.d?.() ?? {} }; show();
 }

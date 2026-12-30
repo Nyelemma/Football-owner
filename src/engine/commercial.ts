@@ -13,8 +13,8 @@ export const reach = () => { const r = me().rep; return r < 38 ? 1 : Math.exp((r
 const saleTier = () => DIVS[nextDiv(me())]?.tier ?? myTier();
 /** +1 when promoted, -1 when relegated, once the season is decided. */
 const moved = () => Math.sign(myTier() - saleTier());
-export function exposure(): { label: string; v: number }[] {
-  const t = TIERS[saleTier()], c = me(); const m = my(); const att = m.attSeason.length ? avg(m.attSeason.slice(-8)) : Math.min(c.cap, c.fans * 0.36); const pos = posOf(c) || 12;
+export function exposure(tier = saleTier()): { label: string; v: number }[] {
+  const t = TIERS[tier], c = me(); const m = my(); const att = m.attSeason.length ? avg(m.attSeason.slice(-8)) : Math.min(c.cap, c.fans * 0.36); const pos = posOf(c) || 12;
   return [
     { label: 'Club reputation', v: clamp(1 + (c.rep - t.repBase) * 0.028, 0.55, 1.9) }, { label: 'Attendances', v: clamp(Math.pow(att / t.gate, 0.4), 0.6, 1.6) }, { label: 'League position', v: clamp(1.13 - (pos - 1) * 0.012, 0.84, 1.13) },
     { label: 'Media centre & reach', v: 1 + mod('press') * 0.04 + cl('international') * 0.06 }, { label: 'Commercial team', v: 0.86 + staffQ('commercial', 0) * 0.018 + cl('partnerships') * 0.05 }, { label: 'Supporter mood', v: clamp(0.8 + m.sup.happy * 0.0034, 0.8, 1.14) },
@@ -22,7 +22,9 @@ export function exposure(): { label: string; v: number }[] {
     { label: 'Ground', v: clamp(Math.pow(c.cap / (t.gate * 1.4), 0.12), 0.85, 1.2) }, { label: 'Owner standing', v: 1 + S.owner.rep * 0.0012 + (styleLvl('investor') >= 2 ? 0.06 : 0) },
   ];
 }
-export const marketValue = (slot: string) => TIERS[saleTier()].sponsor * SLOTS[slot].weight * exposure().reduce((a, x) => a * x.v, 1);
+const valueIn = (slot: string, tier: number) => TIERS[tier].sponsor * SLOTS[slot].weight * exposure(tier).reduce((a, x) => a * x.v, 1);
+/** Going up always raises what a space is worth and going down always lowers it, even when the club is small for the new division. */
+export const marketValue = (slot: string) => { const v = valueIn(slot, saleTier()), mv = moved(); return mv > 0 ? Math.max(v, valueIn(slot, myTier()) * 1.2) : mv < 0 ? Math.min(v, valueIn(slot, myTier()) * 0.85) : v; };
 export function slotBlock(slot: string): string | null { const s = SLOTS[slot]; if (saleTier() > s.minTier) return s.desc; if (me().rep < s.minRep) return `Needs club reputation of ${s.minRep}.`; return null; }
 export function makeOffers(slot: string, n = 3): void {
   const m = my(); m.offers = m.offers.filter((o) => o.slot !== slot || o.renewal); const base = marketValue(slot); const secs = shuffle(slot === 'supplier' ? ['Sportswear', 'Sportswear', 'Sportswear'] : slot === 'local2' ? ['Community', 'Food', 'Construction', 'Motoring'] : slot.startsWith('local') ? ['Construction', 'Food', 'Motoring', 'Community'] : slot.startsWith('intl') ? ['Travel', 'Technology', 'Banking', 'Crypto', 'Energy'] : Object.keys(SECTORS).filter((k) => k !== 'Sportswear')).slice(0, n); const used = new Set(m.sponsors.map((d) => d.brand)); const mv = moved(); const pos = mv > 0 ? 12 : mv < 0 ? 4 : posOf(me()) || 12;

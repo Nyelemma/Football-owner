@@ -4,10 +4,8 @@ import { SEASON_WEEKS, TIERS } from './data';
 import { annualTurnover, earn, spend } from './finance';
 import { mail } from './news';
 
-// ---------- fees paid over several summers ----------
-export const FIRST = 0.4, SPLIT_COST = 1.07;
-const summer = (n: number) => (S.s + n) * SEASON_WEEKS + 2;
-export function owe(dir: 'in' | 'out', p: Player, other: number, amt: number, parts: number): void { const l = (my().dues ??= []); for (let i = 1; i <= parts; i++) l.push({ dir, pid: p.id, name: p.name, club: other, amt: Math.round(amt / parts), at: summer(i) }); }
+// ---------- deals agreed in the one version that had instalments and buy-backs ----------
+// Neither can be agreed any more. These finish what an existing career already signed up to.
 export function tickDues(): void {
   const l = my().dues; if (!l?.length) return; const now = l.filter((x) => x.at <= abs()); if (!now.length) return; my().dues = l.filter((x) => x.at > abs());
   for (const x of now) { const c = S.clubs[x.club]; if (x.dir === 'out') { spend('transfersOut', x.amt); if (c) c.bal += x.amt; } else { earn('transfersIn', x.amt); if (c) c.bal -= x.amt; } }
@@ -16,7 +14,6 @@ export function tickDues(): void {
 }
 export const owed = (dir: 'in' | 'out') => (my().dues ?? []).filter((x) => x.dir === dir).reduce((a, x) => a + x.amt, 0);
 
-// ---------- buy-back options ----------
 export const buyBacks = (): Player[] => Object.values(S.players).filter((p) => p.bb && p.bb.club === S.me && p.bb.until >= S.s && p.club !== S.me && p.club > 0);
 export const expireOptions = () => { for (const p of Object.values(S.players)) if (p.bb && (p.bb.until < S.s || !p.club)) delete p.bb; };
 

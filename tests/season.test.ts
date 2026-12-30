@@ -7,7 +7,7 @@ import { clubTotals } from '../src/engine/players';
 const to = (w: number) => { let g = 0; while (S.w < w && g++ < 60) week(); };
 const table = (pts: number) => { for (const r of S.divs[me().div].rows) if (r.id === S.me) r.pts = pts; };
 it('the board and sponsors wait until every match has been played', () => {
-  for (const [seed, pts, want] of [[3, 200, 1], [4, -200, -1]] as const) {
+  for (const [seed, pts, want] of [[3, 200, 1], [4, -200, -1], [7, 200, 1], [9, 200, 1], [11, -200, -1]] as const) {
     start('investor', seed); makeOffers('shirt'); const o = my().offers.find((x) => x.slot === 'shirt')!; negotiate(o.id, o.annual, o.years); const d = my().sponsors.find((x) => x.slot === 'shirt')!; d.exp = S.s; d.need = { kind: 'pos', val: 6 };
     to(43); const div = me().div; expect(nextDiv(me())).toBe(div); const before = marketValue('shirt'); expect(my().offers.some((x) => x.renewal)).toBe(false); expect(my().board.meetings.some((x) => x.title.startsWith('End'))).toBe(false);
     table(pts); to(REVIEW_WEEK); d.mood = 70; table(pts); expect(my().board.meetings.some((x) => x.title.startsWith('End'))).toBe(false);
