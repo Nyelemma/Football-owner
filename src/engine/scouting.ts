@@ -56,9 +56,9 @@ export const recs = (): Recommendation[] => (my().recs ?? []).filter((r) => { co
 export function askScout(b: ScoutBrief): string | null {
   if (!chiefScout()) return 'You have no chief scout.'; const w = searchWait(); if (w) return `The scouts are still travelling. Ask again in ${w} week${w > 1 ? 's' : ''}.`; my().brief = b; my().recs = findTargets(recCount(), b); my().recsAt = abs(); return null;
 }
-/** Runs every week. He reports before each window opens and once a month while it is open. */
+/** Runs every week. He reports before each window opens and again while it is open. */
 export function tickScout(w: number): void {
-  const c = chiefScout(); if (!c) { my().recs = undefined; return; } if (![0, 4, 8, 25, 29, 47].includes(w)) return; const had = new Set(recs().map((r) => r.pid)); const l = findTargets(recCount()); my().recs = l; const fresh = l.filter((r) => !had.has(r.pid)); if (!fresh.length) return;
+  const c = chiefScout(); if (!c) { my().recs = undefined; return; } if (![0, 4, 8, 26, 28, 47].includes(w)) return; const had = new Set(recs().map((r) => r.pid)); const l = findTargets(recCount()); my().recs = l; const fresh = l.filter((r) => !had.has(r.pid)); if (!fresh.length) return;
   const line = (r: Recommendation) => { const p = S.players[r.pid]; return `${p.name} (${p.pos}, ${p.age}, ${p.club ? `${clubName(p.club)}, ${r.want === 'loan' ? 'loan' : `about ${money(clubPrice(p))}`}` : 'free agent'})`; };
-  mail('Chief scout', `${c.name} recommends ${fresh.length === 1 ? S.players[fresh[0].pid].name : `${fresh.length} players`}`, `${fresh.map(line).join('; ')}. ${inWindow(w + 1) ? 'All of them fit the budget and are open to a move.' : 'The window is not open yet, but it is worth planning for.'}`, 'transfers/scouting', w === 25 || w === 47 ? 'high' : undefined);
+  mail('Chief scout', `${c.name} recommends ${fresh.length === 1 ? S.players[fresh[0].pid].name : `${fresh.length} players`}`, `${fresh.map(line).join('; ')}. ${inWindow(w + 1) ? 'All of them fit the budget and are open to a move.' : 'The window is not open yet, but it is worth planning for.'}`, 'transfers/scouting', w === 26 || w === 47 ? 'high' : undefined);
 }

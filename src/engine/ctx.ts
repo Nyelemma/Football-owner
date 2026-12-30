@@ -67,6 +67,9 @@ export function money(n: number, full = false): string {
 export const ord = (n: number) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 export function dateOf(s: number, w: number): Date { return new Date(S.year0 + s - 1, 6, 1 + w * 7); }
 export const fmtDate = (s: number, w: number) => dateOf(s, w).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+/** The real January window: 1 January to 31 January, or the Monday after when the 31st falls on a weekend (1 Feb 2027, 2 Feb 2026). */
+export function january(s: number): { opens: Date; closes: Date } { const y = S.year0 + s, d = new Date(y, 0, 31).getDay(); return { opens: new Date(y, 0, 1), closes: new Date(y, 0, 31 + (d === 6 ? 2 : d === 0 ? 1 : 0)) }; }
+export const dayText = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export const seasonName = (s: number) => { const y = S.year0 + s - 1; return `${y}/${String((y + 1) % 100).padStart(2, '0')}`; };
 export function phaseName(w: number): string {
   if (w < 5) return 'Pre-season'; if (w <= 44) return 'Season'; if (w <= 46) return 'Play-offs'; return 'Close season';

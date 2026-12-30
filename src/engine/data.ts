@@ -35,9 +35,13 @@ export const AWARDS_WEEK = 47;
 /** Sponsors renew and the board reviews the season once promotion and relegation are settled. */
 export const REVIEW_WEEK = 48;
 export const SEASON_WEEKS = 52;
-/** weeks (inclusive) in which registered transfers and loans can be completed */
-export const WINDOWS: [number, number][] = [[0, 9], [26, 31], [47, 51]];
+/** weeks (inclusive) in which registered transfers and loans can be completed. Week 26 is dated 30 December and week 31 is 3 February, so January is 27 to 30. */
+export const JANUARY: [number, number] = [27, 30];
+export const WINDOWS: [number, number][] = [[0, 9], JANUARY, [47, 51]];
 export const inWindow = (w: number) => WINDOWS.some(([a, b]) => w >= a && w <= b);
+/** Bids and requests made while a week is played are answered the week after, so the window has to be open then. */
+export const openNext = (w: number) => inWindow((w + 1) % SEASON_WEEKS);
+export const lastWeek = (w: number) => WINDOWS.find(([a, b]) => w >= a && w <= b)?.[1] ?? -1;
 
 export const POS: Pos[] = ['GK', 'RB', 'CB', 'LB', 'DM', 'CM', 'AM', 'RW', 'LW', 'ST'];
 export const POS_NAME: Record<Pos, string> = {
