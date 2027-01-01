@@ -327,4 +327,5 @@ export const SCENARIOS: Record<string, { name: string; tag: string; desc: string
   phoenix: { name: 'Phoenix club', tag: 'Level 7', desc: 'The old club went bust. Supporters rebuilt it. Huge following, no money.', div: 8, cash: 20_000, debt: 0, cap: 2_200, ability: 0.5, fans: 4_200, wealth: 60_000, rep: 17, diff: 'Balanced' },
   fallen: { name: 'Fallen giant', tag: 'Level 4', desc: 'A famous name with a big, crumbling ground and heavy debts. Results are expected now.', div: 3, cash: 700_000, debt: 6_500_000, cap: 17_500, ability: -1, fans: 15_000, wealth: 2_000_000, rep: 44, diff: 'Very hard' },
   investor: { name: 'Ambitious takeover', tag: 'Level 5', desc: 'You arrive in the National League with money to spend and a board that knows it.', div: 4, cash: 1_500_000, debt: 0, cap: 4_600, ability: 2, fans: 5_200, wealth: 8_000_000, rep: 25, diff: 'Easier' },
+  league: { name: 'Football League club', tag: 'Levels 1 to 4', desc: 'A professional club. Start your own in League Two, or take over a real one anywhere up to the Premier League.', div: 3, cash: 600_000, debt: 0, cap: 7_500, ability: 0, fans: 9_500, wealth: 5_000_000, rep: 36, diff: 'Your choice' },
 };

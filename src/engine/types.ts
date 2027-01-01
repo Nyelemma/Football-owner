@@ -230,6 +230,7 @@ export interface Mine {
 }
 
 export interface GameState {
+  /** the real club you chose at the start, if you did */ took?: string;
   tale?: { k: string; step: number; at: number; d: any }; told?: Record<string, number>; rivals?: Rival[];
   version: number; seed: number; r: number; uid: number;
   s: number; w: number; year0: number; // calendar year in which season 1 started

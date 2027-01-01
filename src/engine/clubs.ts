@@ -1,7 +1,8 @@
-import type { BadgeSpec, Club, KitSpec, Manager, Player, Pos, TacticStyle } from './types';
+import type { BadgeSpec, Club, GameState, KitSpec, Manager, Player, Pos, TacticStyle } from './types';
 import { S, avg, chance, clamp, club, gauss, nice, pick, rf, ri, rnd, shuffle, sum, squadOf, uid, weighted } from './ctx';
 import { BADGE_EMBLEMS, BADGE_PATTERNS, BADGE_SHAPES, COLOURS, DIVS, EURO_CLUBS, FORMATIONS, GROUND_SUFFIX, KIT_PATTERNS, NICKS, STYLES, SUFFIXES, TIERS, TOWNS_N, TOWNS_S } from './data';
-import { REAL, REAL_DERBIES, REAL_EURO, realLook, type RealClub } from './realclubs';
+import { REAL, REAL_DERBIES, REAL_EURO, realClub, realLook, type RealClub } from './realclubs';
+import { REAL_FACTS } from './realfacts';
 import { makePlayer, personName, posPenalty, wageFor } from './players';
 
 const lum = (h: string) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
@@ -40,11 +41,22 @@ export function makeClub(o: { name: string; div: number; region: 'N' | 'S'; tier
     bal: Math.round(t.cash * rf(0.3, 1.4)), debt: chance(0.4) ? Math.round(t.cash * rf(0.3, 2.5)) : 0, fac: Math.round(clamp(rep * 0.19 + gauss() * 2, 1, 19)), yth: Math.round(clamp(rep * 0.18 + gauss() * 3, 1, 19)),
     mgr: makeManager(rep, o.tier), squad: [], form: [], owner: weighted(['local', 'fan', 'businessman', 'consortium', 'billionaire'] as const, (x) => ({ local: 5 - (6 - o.tier) * 0.6, fan: 1.2, businessman: 4, consortium: 6 - o.tier, billionaire: o.tier === 0 ? 4 : o.tier === 1 ? 1 : 0.05 }[x])), wageBudget: 0, rival: 0, honours: [], hist: [],
   };
-  if (real) { const { nick, ...l } = realLook(real.kit, c.id); Object.assign(c, l, { short: real.short, nick, cap: Math.max(real.cap, t.minCap), founded: real.founded, big: real.big, ground: neutralGround() }); if (real.rich) c.owner = 'billionaire'; else if (c.owner === 'billionaire') c.owner = 'consortium'; }
+  if (real) { const { nick, ...l } = realLook(real.kit, c.id); Object.assign(c, l, { short: real.short, nick, cap: Math.max(real.cap, t.minCap), founded: real.founded, big: real.big }); if (real.rich) c.owner = 'billionaire'; else if (c.owner === 'billionaire') c.owner = 'consortium'; const x = REAL_FACTS[real.name]; c.ground = x.ground; c.nick = x.nick; c.debt = x.lenders; if (x.cash !== undefined) c.bal = Math.max(x.cash, Math.round(t.cash * 0.3)); }
   S.clubs[c.id] = c; fillSquad(c, (o.ability ?? t.ability) + (real ? q * 1.4 - 0.7 : q * 1.7), o.tier, o.tier > 4 ? 20 : 22);
   c.wageBudget = Math.round(sum(squadOf(c.id).map((p) => p.wage)) * 1.08); return c;
 }
-const neutralGround = () => `${pick(['Station', 'Mill', 'Victoria', 'Church', 'Priory', 'Canal', 'Foundry', 'Abbey', 'Tannery', 'Harbour', 'Bridge', 'Castle'])} ${pick(GROUND_SUFFIX)}`;
+const MADE_UP = new RegExp(`^(Station|Mill|Victoria|Church|Priory|Canal|Foundry|Abbey|Tannery|Harbour|Bridge|Castle) (${GROUND_SUFFIX.join('|')})$`);
+/**
+ * Careers that began before real grounds were added: gives the other clubs their real ground, and yours too if you bought a real club and it still has an invented name.
+ * Money, squads and results are not touched, and neither is a ground you named, moved or sold the name of.
+ */
+export function realGrounds(s: GameState): void {
+  if (s.real !== 'yes') return; for (const c of Object.values(s.clubs)) {
+    const x = c.ab ? undefined : REAL_FACTS[c.name]; if (!x || c.ground === x.ground) continue;
+    if (c.id !== s.me) { const r = realClub(c.name)!; c.ground = x.ground; c.nick = x.nick; if (!s.empire.clubs.some((o) => o.world === c.id)) c.cap = Math.max(c.cap, r.cap); continue; }
+    const st = s.my?.stadium; if (s.phase === 'playing' && s.owner.clubsRun.length && st && !st.naming && !st.moved && (MADE_UP.test(st.name) || (!!c.was && GROUND_SUFFIX.some((g) => st.name === `${c.was!.split(' ')[0]} ${g}`)))) { st.name = c.ground = x.ground; c.nick = x.nick; }
+  }
+}
 function makeRealWorld(): void {
   for (const d of DIVS) for (const r of shuffle([...REAL[d.id]])) { const c = makeClub({ name: r.name, div: d.id, region: r.region, tier: d.tier, real: r }); S.divs[d.id].rows.push(row(c.id)); }
   realRivals();
@@ -93,7 +105,7 @@ export function useRealNames(): number {
   const mine = S.clubs[S.me]; for (const c of Object.values(S.clubs)) if (!c.ab && c.id !== S.me && c.id !== mine?.rival) c.rival = 0; const keep = mine && S.clubs[mine.rival]; if (keep) keep.rival = mine.id; S.real = 'yes'; realRivals(); setRivals(); return n;
 }
 const nameableId = (id: number) => id !== S.me && !S.empire.clubs.some((o) => o.world === id);
-function dress(c: Club, r: RealClub): void { const { nick, ...l } = realLook(r.kit, c.id); Object.assign(c, l, { was: c.was ?? c.name, name: r.name, short: r.short, nick, founded: r.founded, big: r.big }); if (r.rich) c.owner = 'billionaire'; for (const w of S.winners) if (w.club === c.id) w.name = r.name; }
+function dress(c: Club, r: RealClub): void { const { nick, ...l } = realLook(r.kit, c.id); Object.assign(c, l, { was: c.was ?? c.name, name: r.name, short: r.short, nick, founded: r.founded, big: r.big, ground: REAL_FACTS[r.name].ground }); c.nick = REAL_FACTS[r.name].nick; c.cap = Math.max(c.cap, r.cap); if (r.rich) c.owner = 'billionaire'; for (const w of S.winners) if (w.club === c.id) w.name = r.name; }
 
 // ---------- team selection and strength ----------
 export const available = (p: Player) => !p.injW && !p.sus && !(p.loan && p.loan.until < S.s) && !p.youth;

@@ -1,7 +1,7 @@
 import type { EmpireTarget, OwnedClub } from './types';
 import { S, chance, clamp, club, gauss, me, money, my, myTier, nice, pick, rf, ri, shuffle, squadOf, tierOf, uid } from './ctx';
 import { COUNTRIES, DIVS, TIERS } from './data';
-import { canPay, earn, spend, styleLvl, VALUE_MULT, worthOf } from './finance';
+import { canPay, earn, spend, styleLvl, DEBT_FLOOR, VALUE_MULT, worthOf } from './finance';
 import { decide, mail, news } from './news';
 import { bindScouting } from './transfers';
 import { posOf } from './competitions';
@@ -13,7 +13,7 @@ const LAND = [990, 660, 240, 115, 48, 33, 36];
 const LV = [58_000_000, 8_500_000, 1_700_000];
 export const revenueOf = (c: Pick<OwnedClub, 'country' | 'lvl' | 'str' | 'fans'>) => (c.country === 'England' ? 0 : COUNTRIES[c.country].scale * LV[Math.min(2, c.lvl)] * Math.exp((c.str - 60) * 0.03));
 export const worldRevenue = (id: number) => { const c = club(id), t = TIERS[tierOf(c)]; return t.tv * 52 + t.sponsor * 0.8 + c.fans * 0.36 * t.price * 26; };
-export function clubValue(c: { country: string; lvl: number; str: number; fans: number; yth: number; debt: number; world?: number }): number { if (c.world) { const w = club(c.world); const t = tierOf(w); const sq = squadOf(w.id).reduce((a, p) => a + worthOf(p.ca, p.age), 0); return Math.max(20_000, nice(worldRevenue(c.world) * VALUE_MULT[t] + w.cap * LAND[t] + sq * 0.5 + w.fans * 12 + w.bal * 0.8 - w.debt)); } return Math.max(50_000, nice(revenueOf(c) * 1.35 + c.yth * 40_000 * COUNTRIES[c.country].scale * 4 - c.debt)); }
+export function clubValue(c: { country: string; lvl: number; str: number; fans: number; yth: number; debt: number; world?: number }): number { if (c.world) { const w = club(c.world); const t = tierOf(w); const sq = squadOf(w.id).reduce((a, p) => a + worthOf(p.ca, p.age), 0); const gross = worldRevenue(c.world) * VALUE_MULT[t] + w.cap * LAND[t] + sq * 0.5 + w.fans * 12 + w.bal * 0.8; return Math.max(20_000, nice(Math.max(gross * DEBT_FLOOR, gross - w.debt))); } return Math.max(50_000, nice(revenueOf(c) * 1.35 + c.yth * 40_000 * COUNTRIES[c.country].scale * 4 - c.debt)); }
 export const unlocked = () => me().rep >= 30 || S.owner.rep >= 35 || S.empire.clubs.length > 0;
 export function refreshTargets(): void {
   const now = S.s * 52 + S.w; S.empire.targets = S.empire.targets.filter((t) => t.until > now); const purse = Math.max(400_000, me().bal * 0.6 + S.owner.wealth); let g = 0;

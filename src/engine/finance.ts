@@ -159,11 +159,13 @@ export function overdraft(): number { return Math.round(annualTurnover() * 0.06 
 
 /** The club's market value, used for takeovers, share sales and acquisitions. */
 /** What a buyer pays per pound of income, by tier. Shared with clubValue so buying and selling use one scale. */
+/** However much a club owes, its name, ground and league place are worth something to a buyer. */
+export const DEBT_FLOOR = 0.12;
 export const VALUE_MULT = [2.4, 1.7, 1.25, 1.1, 1, 0.95, 0.9];
 export const worthOf = (ca: number, age: number) => sqVal(ca, age);
 export function valuation(): number {
   const t = myTier(); const mult = VALUE_MULT[t]; const sq = sum(mySquad().filter((p) => !p.loan).map((p) => sqVal(p.ca, p.age)));
-  return Math.max(15_000, Math.round(annualTurnover() * mult + clubAssets() * 0.6 + sq * 0.5 + me().fans * 12 + me().bal * 0.8 - totalDebt()));
+  const gross = annualTurnover() * mult + clubAssets() * 0.6 + sq * 0.5 + me().fans * 12 + me().bal * 0.8; return Math.max(15_000, Math.round(Math.max(gross * DEBT_FLOOR, gross - totalDebt())));
 }
 let sqVal: (ca: number, age: number) => number = () => 0;
 export const bindSquadValue = (f: typeof sqVal) => { sqVal = f; };
